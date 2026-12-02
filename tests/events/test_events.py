@@ -395,6 +395,7 @@ class TestOnEvent:
         turn_actuator_payload = gv.TurnActuatorPayloadDict(**{
             "ecosystem_uid": test_data.ecosystem_uid,
             "actuator": gv.HardwareType[actuator_name],
+            "group": actuator_name,
             "mode": payload_mode,
             "countdown": countdown,
         })
