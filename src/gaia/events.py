@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from functools import wraps
 import inspect
 import logging
+import sys
 from time import monotonic
 import typing as t
 from typing import Callable, cast, Iterator, Literal, NamedTuple, Type, TypeVar
@@ -24,6 +25,11 @@ from gaia import Ecosystem, Engine
 from gaia.config import ConfigType
 from gaia.ecosystem import _EcosystemPayloads
 from gaia.utils import humanize_list, local_ip_address
+
+if sys.version_info < (3, 13):
+    from typing_extensions import deprecated
+else:
+    from warnings import deprecated
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -451,24 +457,26 @@ class Events(AsyncEventHandler):
     # ---------------------------------------------------------------------------
     #   Events to modify managements and actuators state
     # ---------------------------------------------------------------------------
+    @deprecated("Use 'turn_actuator' event instead")
     @validate_payload(gv.TurnActuatorPayload)
     async def on_turn_light(self, data: gv.TurnActuatorPayloadDict) -> None:
-        data["actuator"] = gv.HardwareType.light
+        data["group"] = "light"
         await self.on_turn_actuator(data)
 
     @validate_payload(gv.TurnActuatorPayload)
     async def on_turn_actuator(self, data: gv.TurnActuatorPayloadDict) -> None:
         ecosystem_uid: str = data["ecosystem_uid"]
+        if ecosystem_uid not in self.ecosystems:
+            return
         self.logger.debug(
             f"Received 'turn_actuator' event to turn ecosystem '{ecosystem_uid}'"
             f"'s '{data['actuator'].name}' to mode '{data['mode'].name}'.")
-        if ecosystem_uid in self.ecosystems:
-            await self.ecosystems[ecosystem_uid].turn_actuator(
-                actuator=data.get("group") or data["actuator"],  # ty: ignore[invalid-argument-type]
-                mode=data["mode"],
-                level=data.get("level", 100.0),
-                countdown=data.get("countdown", 0.0),
-            )
+        await self.ecosystems[ecosystem_uid].turn_actuator(
+            actuator_group=data["group"],
+            mode=data["mode"],
+            level=data.get("level", 100.0),
+            countdown=data.get("countdown", 0.0),
+        )
 
     @validate_payload(gv.ManagementConfigPayload)
     async def on_change_management(self, data: gv.ManagementConfigPayloadDict) -> None:
