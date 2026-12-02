@@ -459,16 +459,17 @@ class Events(AsyncEventHandler):
     @validate_payload(gv.TurnActuatorPayload)
     async def on_turn_actuator(self, data: gv.TurnActuatorPayloadDict) -> None:
         ecosystem_uid: str = data["ecosystem_uid"]
+        if ecosystem_uid not in self.ecosystems:
+            return
         self.logger.debug(
             f"Received 'turn_actuator' event to turn ecosystem '{ecosystem_uid}'"
             f"'s '{data['actuator'].name}' to mode '{data['mode'].name}'.")
-        if ecosystem_uid in self.ecosystems:
-            await self.ecosystems[ecosystem_uid].turn_actuator(
-                actuator=data.get("group") or data["actuator"],  # ty: ignore[invalid-argument-type]
-                mode=data["mode"],
-                level=data.get("level", 100.0),
-                countdown=data.get("countdown", 0.0),
-            )
+        await self.ecosystems[ecosystem_uid].turn_actuator(
+            actuator_group=data["group"],
+            mode=data["mode"],
+            level=data.get("level", 100.0),
+            countdown=data.get("countdown", 0.0),
+        )
 
     @validate_payload(gv.ManagementConfigPayload)
     async def on_change_management(self, data: gv.ManagementConfigPayloadDict) -> None:

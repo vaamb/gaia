@@ -697,14 +697,14 @@ class Ecosystem:
 
     async def turn_actuator(
             self,
-            actuator: str,
+            actuator_group: str,
             mode: gv.ActuatorModePayload | str = gv.ActuatorModePayload.automatic,
             level: float = 100.0,
             countdown: float = 0.0,
     ) -> None:
         """Turn the actuator to the specified mode
 
-        :param actuator: the name of an actuator group, ex: 'light'.
+        :param actuator_group: the name of an actuator group, ex: 'light'.
         :param mode: the mode to which the actuator needs to be set. Can be
                      'on', 'off' or 'automatic'.
         :param level: the level to which the actuator needs to be set. Can be
@@ -712,13 +712,13 @@ class Ecosystem:
         :param countdown: the delay before which the actuator will be turned to
                           the specified mode.
         """
-        if isinstance(actuator, gv.HardwareType):
-            actuator = actuator.name
+        if isinstance(actuator_group, gv.HardwareType):
+            actuator_group = actuator_group.name
         # Get actuator handler
-        actuator_handler = self.actuator_hub.actuator_handlers.get(actuator)
+        actuator_handler = self.actuator_hub.actuator_handlers.get(actuator_group)
         if not actuator_handler:
             raise ValueError(
-                f"Actuator group '{actuator}' is not mounted. No subroutine "
+                f"Actuator group '{actuator_group}' is not mounted. No subroutine "
                 f"managing it is currently running."
             )
         validated_mode: gv.ActuatorModePayload = \
