@@ -535,7 +535,7 @@ class Hardware(metaclass=_MetaHardware):
         await hardware._on_initialize()
         # Valid ignore: hardware_cls is a subclass of cls, so `_unsafe_from_config`
         #  returns a compatible Self
-        return hardware  # ty: ignore[invalid-return-type]
+        return hardware  # ty: ignore[invalid-explicit-return]
 
     async def _on_terminate(self) -> None:
         """Override in subclasses for termination logic."""
@@ -563,12 +563,12 @@ class Hardware(metaclass=_MetaHardware):
     @classmethod
     def get_mounted(cls) -> WeakValueDictionary[str, Self]:
         # Valid ignore: instances stores all Hardware subclasses; Self narrowing is caller's responsibility
-        return _MetaHardware.instances  # ty: ignore[invalid-return-type]
+        return _MetaHardware.instances  # ty: ignore[invalid-explicit-return]
 
     @classmethod
     def get_mounted_by_uid(cls, uid: str) -> Self | None:
         # Valid ignore: instances stores all Hardware subclasses; Self narrowing is caller's responsibility
-        return _MetaHardware.instances.get(uid)  # ty: ignore[invalid-return-type]
+        return _MetaHardware.instances.get(uid)  # ty: ignore[invalid-explicit-return]
 
     @classmethod
     def detach_instance(cls, uid: str) -> None:
@@ -676,24 +676,35 @@ class HardwareTypeHint(ABC):
         uid: str
         name: str
         active: bool
-        address: Address
+        @property
+        def address(self) -> Address: ...
+
         address_repr: str
         model: str
         level: gv.HardwareLevel
         type: gv.HardwareType
         groups: set[str]
         measures: dict[Measure, Unit | None]
-        plants: set[str]
+        @property
+        def plants(self) -> list[str]: ...
+
         multiplexer: Multiplexer | None
         multiplexer_model: str | None
 
         _logger: Logger
 
         # Callables
-        _format_measures: Callable[[list[gv.Measure]], dict[Measure, Unit | None]]
-        _on_check_requirements: Callable[[], Awaitable[None | Exception]]
-        _on_initialize: Callable[[], Awaitable[None]]
-        _on_terminate: Callable[[], Awaitable[None]]
+        def _format_measures(
+                self,
+                measures: list[gv.Measure],
+        ) -> dict[Measure, Unit | None]: ...
+
+        @classmethod
+        async def _on_check_requirements(cls) -> None | Exception: ...
+
+        async def _on_initialize(self) -> None: ...
+
+        async def _on_terminate(self) -> None: ...
 
 # ---------------------------------------------------------------------------
 #   Mixins for each address type
@@ -713,7 +724,8 @@ class gpioAddressMixin(HardwareAddressMixin):
     OUT = 1
 
     if t.TYPE_CHECKING:
-        address: GPIOAddress
+        @property
+        def address(self) -> GPIOAddress: ...
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -776,7 +788,8 @@ class i2cAddressMixin(HardwareAddressMixin):
     default_address: ClassVar[int | None] = None
 
     if t.TYPE_CHECKING:
-        address: I2CAddress
+        @property
+        def address(self) -> I2CAddress: ...
 
     @classmethod
     def validate_address(cls, address_str: str) -> I2CAddress:
@@ -811,7 +824,8 @@ class OneWireAddressMixin(HardwareAddressMixin):
     interface = "OneWire"
 
     if t.TYPE_CHECKING:
-        address: OneWireAddress
+        @property
+        def address(self) -> OneWireAddress: ...
 
     @classmethod
     def validate_address(cls, address_str: str) -> OneWireAddress:
@@ -852,7 +866,8 @@ class PiCameraAddressMixin(HardwareAddressMixin):
     interface = "PiCamera"
 
     if t.TYPE_CHECKING:
-        address: PiCameraAddress
+        @property
+        def address(self) -> PiCameraAddress: ...
 
     @classmethod
     def validate_address(cls, address_str: str) -> PiCameraAddress:
@@ -870,7 +885,8 @@ class WebSocketAddressMixin(HardwareAddressMixin):
     _websocket_manager: WebSocketHardwareManager | None = None
 
     if t.TYPE_CHECKING:
-        address: WebSocketAddress
+        @property
+        def address(self) -> WebSocketAddress: ...
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1269,7 +1285,8 @@ class CameraMixin(HardwareTypeMixin):
 # ---------------------------------------------------------------------------
 class PlantLevelMixin:
     if t.TYPE_CHECKING:
-        plants: list[str]
+        @property
+        def plants(self) -> list[str]: ...
 
     def __init__(self, *args, **kwargs) -> None:
         kwargs["level"] = gv.HardwareLevel.plants

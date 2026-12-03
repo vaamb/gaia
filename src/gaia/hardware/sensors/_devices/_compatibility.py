@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import typing as t
 
 from gaia.hardware._compatibility import add_noise, CompatibilityDevice, random_sleep
 
@@ -28,8 +29,12 @@ class HumidityMixin:
 
 
 class MoistureMixin:
-    humidity: float
-    temperature: float
+    if t.TYPE_CHECKING:
+        @property
+        def humidity(self) -> float: ...
+
+        @property
+        def temperature(self) -> float: ...
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)

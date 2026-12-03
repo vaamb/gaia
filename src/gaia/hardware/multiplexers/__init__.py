@@ -101,7 +101,7 @@ class TCA9548A(Multiplexer):
     def _get_device_library(cls) -> type[TCA9548ADevice]:
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_tca9548a import TCA9548A as TCA9548ADevice  # ty: ignore[unresolved-import]
+                from adafruit_tca9548a import TCA9548A as TCA9548ADevice  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit busdevice and tca9548a packages are required. "

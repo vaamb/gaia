@@ -48,7 +48,7 @@ class AHT20(TempHumSensor, i2cSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_ahtx0 import AHTx0 as AHTx0Device  # ty: ignore[unresolved-import]
+                from adafruit_ahtx0 import AHTx0 as AHTx0Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit ahtx0 package is required. "
@@ -96,7 +96,7 @@ class ENS160(i2cSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_ens160 import ENS160 as ENS160Device  # ty: ignore[unresolved-import]
+                from adafruit_ens160 import ENS160 as ENS160Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit ens160 package is required. "
@@ -192,7 +192,7 @@ class VEML7700(LightSensorBase, i2cSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_veml7700 import VEML7700 as VEML7700Device  # ty: ignore[unresolved-import]
+                from adafruit_veml7700 import VEML7700 as VEML7700Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit veml7700 package is required. "
@@ -231,7 +231,7 @@ class VCNL4040(LightSensorBase, i2cSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_vcnl4040 import VCNL4040 as VCNL4040Device  # ty: ignore[unresolved-import]
+                from adafruit_vcnl4040 import VCNL4040 as VCNL4040Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit vcnl4040 package is required. "
@@ -270,7 +270,7 @@ class CapacitiveSensorMixin(i2cSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_seesaw.seesaw import Seesaw as SeesawDevice  # ty: ignore[unresolved-import]
+                from adafruit_seesaw.seesaw import Seesaw as SeesawDevice  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"Adafruit seesaw package is required. "
