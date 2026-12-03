@@ -121,7 +121,8 @@ class _SerializableMeasure(gv.Measure):
 
 
 class _SerializableAnonymousHardwareConfig(gv.AnonymousHardwareConfig):
-    measures: list[_SerializableMeasure] = Field(default_factory=list, validation_alias="measure")
+    measures: list[_SerializableMeasure] = Field(
+        default_factory=list, validation_alias="measure")  # ty: ignore[incompatible-attribute-override]
 
 
 class RootHardwareValidator(RootModel):

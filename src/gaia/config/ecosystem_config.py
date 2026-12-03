@@ -361,7 +361,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 self.logger.warning(
                     f"{management_name.upper()} management has unmet dependencies: "
                     f"{dep}. This might lead to issues if it is not enabled.")
-        self._config_dict["management"][management_name] = value  # ty: ignore[invalid-key]
+        self._config_dict["management"][management_name] = value  # ty: ignore[invalid-typed-dict-key]
 
     def get_subroutines_enabled(self) -> list[str]:
         """Return the list of subroutine names that are enabled for this ecosystem."""
@@ -595,7 +595,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"Invalid time parameters provided. "
                 f"ERROR msg(s): `{format_pydantic_error(e)}`."
             )
-        self.nycthemeral_cycle.update(validated_value)
+        self.nycthemeral_cycle["day"] = validated_value["day"]
+        self.nycthemeral_cycle["night"] = validated_value["night"]
         self.reset_nycthemeral_caches()
         if refresh:
             await self.refresh_lighting_hours()
