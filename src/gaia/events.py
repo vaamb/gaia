@@ -609,7 +609,7 @@ class Events(AsyncEventHandler):
         async with self.db.scoped_session() as session:
             for buffer_cls, event_name in buffers:
                 async for payload in await buffer_cls.get_buffered_data(session):
-                    await self.emit(event=event_name, data=payload.model_dump())
+                    await self.emit(event=event_name, data=payload.model_dump())  # ty: ignore[invalid-argument-type]
 
     @validate_payload(gv.RequestResult)
     async def on_buffered_data_ack(self, data: gv.RequestResultDict) -> None:

@@ -50,7 +50,7 @@ class ScaledClimateTarget(NamedTuple):
     hysteresis: float
 
 
-DEFAULT_LIGHT_CLIMATE_CFG = gv.ClimateConfig(**{  # ty: ignore[invalid-argument-type]
+DEFAULT_LIGHT_CLIMATE_CFG = gv.ClimateConfig(**{
     "parameter": "light",
     "day": 250_000,
     "night": -30_000,
