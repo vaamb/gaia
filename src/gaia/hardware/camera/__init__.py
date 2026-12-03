@@ -37,7 +37,7 @@ class PiCamera(PiCameraAddressMixin, Camera):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from picamera2 import Picamera2 as Picamera2Device  # ty: ignore[unresolved-import]
+                from picamera2 import Picamera2 as Picamera2Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     "Picamera2 package is required. "

@@ -23,7 +23,7 @@ dependencies = [
     "websockets~=15.0.1",
 
     # From git
-    "gaia-validators @ git+https://github.com/vaamb/gaia-validators.git@0.13.1",
+    "gaia-validators @ git+https://github.com/vaamb/gaia-validators.git@0.14.0",
 ]
 
 [project.optional-dependencies]
@@ -50,7 +50,7 @@ repository  = "https://github.com/vaamb/gaia.git"
 [dependency-groups]
 qc = [
     "ruff~=0.15.0",
-    "ty==0.0.78",
+    "ty==1.0.0",
 ]
 
 test = [

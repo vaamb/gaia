@@ -130,7 +130,7 @@ Memory, not CPU, is the constraint on the Pi.
   `# Valid ignore: <reason>`, then add `# ty: ignore[rule]` inline.
 - RPi-only imports: under `TYPE_CHECKING`, import the `_compatibility` stubs
   unconditionally; the runtime `adafruit_*` imports carry
-  `# ty: ignore[unresolved-import]`.
+  `# ty: ignore[import-not-found]`.
 - Use `**kwargs: Unpack[FooDict]` for TypedDict kwargs.
 
 ### Style

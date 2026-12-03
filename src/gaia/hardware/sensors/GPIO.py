@@ -62,7 +62,7 @@ class DHT11(DHTSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_dht import DHT11 as DHT11Device  # ty: ignore[unresolved-import]
+                from adafruit_dht import DHT11 as DHT11Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"libgpiod2 and adafruit dht package are required. "
@@ -94,7 +94,7 @@ class DHT22(DHTSensor):
     def _get_device_library(cls):
         if is_raspi():  # pragma: no cover
             try:
-                from adafruit_dht import DHT22 as DHT22Device  # ty: ignore[unresolved-import]
+                from adafruit_dht import DHT22 as DHT22Device  # ty: ignore[import-not-found]
             except ImportError:
                 raise RuntimeError(
                     f"libgpiod2 and adafruit dht package are required. "

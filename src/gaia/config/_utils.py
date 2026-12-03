@@ -61,7 +61,7 @@ class GaiaConfigHelper:
         sys.path.insert(0, str(lookup_dir))
         try:
             # Valid ignore: `config` is found at runtime
-            from config import Config  # ty: ignore[unresolved-import]
+            from config import Config  # ty: ignore[import-not-found]
         except ImportError:
             return BaseConfig
         else:
