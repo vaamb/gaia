@@ -147,7 +147,7 @@ def validate_payload(model_cls: Type[gv.BaseModel] | Type[RootModel]):
                 validated_data = model_cls.model_validate(data).model_dump(by_alias=True)
             except ValidationError as e:
                 # Valid ignore: func is always a function object in this decorator context
-                event: str = func.__name__[3:]  # ty: ignore[unresolved-attribute]
+                event: str = func.__name__[3:]  # ty: ignore[missing-attribute]
                 msg_list = [f"{error['loc'][0] if error['loc'] else 'root'}: {error['msg']}" for error in e.errors()]
                 self.logger.error(
                     f"Encountered an error while validating '{event}' data. Error "
@@ -609,7 +609,7 @@ class Events(AsyncEventHandler):
         async with self.db.scoped_session() as session:
             for buffer_cls, event_name in buffers:
                 async for payload in await buffer_cls.get_buffered_data(session):
-                    await self.emit(event=event_name, data=payload.model_dump())  # ty: ignore[invalid-argument-type]
+                    await self.emit(event=event_name, data=payload.model_dump())
 
     @validate_payload(gv.RequestResult)
     async def on_buffered_data_ack(self, data: gv.RequestResultDict) -> None:
