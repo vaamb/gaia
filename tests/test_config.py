@@ -898,8 +898,7 @@ class TestEcosystemConfigWeather:
 
     def test_get_weather_actuators(self, ecosystem_config: EcosystemConfig):
         weather_to_group = ecosystem_config.weather_direction_to_group
-        assert weather_to_group.get(("rain", "increase")) == "rainer"
-        assert weather_to_group.get(("rain", "decrease")) is None
+        assert weather_to_group.get("rain") == "rainer"
 
     def test_get_weather_actuators_only_configured(
             self,
@@ -908,24 +907,24 @@ class TestEcosystemConfigWeather:
         # Only the configured weather parameters have an actuator group: the
         #  default groups of "fog" and "wind_gust" are not in use
         assert ecosystem_config.weather_direction_to_group == {
-            ("rain", "increase"): "rainer",
+            "rain": "rainer",
         }
 
         ecosystem_config.set_weather_parameter("fog", **test_data.rain_cfg)
         assert ecosystem_config.weather_direction_to_group == {
-            ("rain", "increase"): "rainer",
-            ("fog", "increase"): "rainer",
+            "rain": "rainer",
+            "fog": "rainer",
         }
 
         # A config that has not been normalized falls back on the default group
         ecosystem_config.weather["fog"]["linked_actuator"] = None
         weather_to_group = ecosystem_config.weather_direction_to_group
-        assert weather_to_group[("fog", "increase")] == "fogger"
+        assert weather_to_group["fog"] == "fogger"
 
         # A parameter without linked actuator nor default group has no actuator group
         ecosystem_config.set_weather_parameter(
             "storm", **{**test_data.rain_cfg, "linked_actuator": None})
-        assert ("storm", "increase") not in ecosystem_config.weather_direction_to_group
+        assert "storm" not in ecosystem_config.weather_direction_to_group
 
     def test_check_weather_actuator_conflict(self, ecosystem_config: EcosystemConfig):
         # 'rain' uses the 'rainer' group
@@ -966,7 +965,7 @@ class TestEcosystemConfigWeather:
         assert "Make sure their events don't overlap." in caplog.text
 
         ecosystem_config.delete_weather_parameter("fog")
-        assert ("fog", "increase") not in ecosystem_config.weather_direction_to_group
+        assert "fog" not in ecosystem_config.weather_direction_to_group
 
 
 @with_hardware(hardware_dict)

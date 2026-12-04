@@ -30,14 +30,14 @@ DEFAULT_CLIMATE_PARAMETERS = frozenset(p for p, _ in climate_to_group_mapping)
 
 
 # Default actuator groups name for the weather parameters
-weather_to_group_mapping: dict[WeatherDirection, str] = {
-    ("rain", "increase"): "rainer",
-    ("fog", "increase"): "fogger",
-    ("wind_gust", "increase"): "fan",
+weather_to_group_mapping: dict[gv.WeatherParameter, str] = {
+    "rain": "rainer",
+    "fog": "fogger",
+    "wind_gust": "fan",
 }
 
 
-DEFAULT_WEATHERS_PARAMETERS = frozenset(p for p, _ in weather_to_group_mapping)
+DEFAULT_WEATHERS_PARAMETERS = frozenset(weather_to_group_mapping)
 
 
 # Default PID values for the default climate parameters
