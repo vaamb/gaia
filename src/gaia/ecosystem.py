@@ -438,6 +438,19 @@ class Ecosystem:
             if hardware_group in hardware.groups
         ]
 
+    def get_hardware_with_capability(self, capability: str) -> dict[str, Hardware]:
+        """Return a dict with the UIDs and the corresponding mounted hardware
+        having a given capability.
+
+        :param capability: The hardware capability (e.g. "sensor", "camera").
+        :return: Dict of hardware UIDs and the corresponding mounted hardware.
+        """
+        return {
+            uid: hardware
+            for uid, hardware in self.hardware.items()
+            if capability in hardware.capabilities
+        }
+
     async def add_hardware(
             self,
             hardware_uid: str,
