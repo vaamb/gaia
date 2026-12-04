@@ -17,12 +17,12 @@ class PIDParameters(NamedTuple):
 
 # Default actuator groups name for the climate parameters
 climate_to_group_mapping: dict[ClimateDirection, str] = {
-    ("temperature", "increase"): str(gv.HardwareType.heater.name),
-    ("temperature", "decrease"): str(gv.HardwareType.cooler.name),
-    ("humidity", "increase"): str(gv.HardwareType.humidifier.name),
-    ("humidity", "decrease"): str(gv.HardwareType.dehumidifier.name),
-    ("light", "increase"): str(gv.HardwareType.light.name),
-    ("wind", "increase"): str(gv.HardwareType.fan.name),
+    ("temperature", "increase"): "heater",
+    ("temperature", "decrease"): "cooler",
+    ("humidity", "increase"): "humidifier",
+    ("humidity", "decrease"): "dehumidifier",
+    ("light", "increase"): "light",
+    ("wind", "increase"): "fan",
 }
 
 
