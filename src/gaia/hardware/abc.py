@@ -389,6 +389,7 @@ class Hardware(metaclass=_MetaHardware):
     ecosystems.cfg
     """
     _requirements_error: ClassVar[Exception | None | EllipsisType] = ...
+    capabilities: ClassVar[frozenset[str]]
 
     @classmethod
     def __init_subclass__(cls, **kwargs) -> None:
@@ -414,6 +415,11 @@ class Hardware(metaclass=_MetaHardware):
                 f"{cls.__name__} must include at least one HardwareTypeMixin "
                 f"subclass in its MRO, found none."
             )
+        cls.capabilities = frozenset(
+            base.__dict__["capability"]
+            for base in cls.__mro__
+            if "capability" in base.__dict__
+        )
 
     def __init__(
             self,

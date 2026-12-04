@@ -41,11 +41,7 @@ def get_hardware_specs() -> list[HardwareSpec]:
         return interface[0]
 
     def get_capabilities(hardware_cls: type[Hardware]) -> list[str]:
-        capabilities = [
-            base.__dict__["capability"]
-            for base in hardware_cls.__mro__
-            if "capability" in base.__dict__
-        ]
+        capabilities = hardware_cls.capabilities
         assert len(capabilities) >= 1, hardware_cls.__name__
         return sorted(capabilities)
 
