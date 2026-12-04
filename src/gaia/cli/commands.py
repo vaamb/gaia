@@ -5,7 +5,7 @@ import click
 
 from gaia.config._utils import handlers, logging_config
 from gaia.config import ConfigType, EngineConfig
-from gaia.hardware import get_hardware_specs
+from gaia.hardware import get_hardware_specs, hardware_models
 from gaia.utils import json
 
 
@@ -145,5 +145,10 @@ def generate_default_configs(ecosystem: bool = True, private: bool = True) -> No
     type=click.Path(path_type=Path, dir_okay=False),
 )
 def dump_hardware_specs(file_path: Path) -> None:
+    specs = [
+        {"name": name, **get_hardware_specs(hardware)}
+        for name, hardware in hardware_models.items()
+        if not name.startswith("virtual")
+    ]
     with open(file_path, "w") as file:
-        file.write(json.dumps(get_hardware_specs()))
+        file.write(json.dumps(specs))

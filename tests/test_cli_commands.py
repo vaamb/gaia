@@ -4,7 +4,7 @@ from unittest.mock import patch
 from click.testing import CliRunner
 
 from gaia.config import EngineConfig
-from gaia.hardware import get_hardware_specs
+from gaia.hardware import get_hardware_specs, hardware_models
 from gaia.cli.commands import dump_hardware_specs, validate_configs
 from gaia.utils import json
 
@@ -44,4 +44,9 @@ def test_dump_hardware_specs(tmp_path: Path):
         dump_hardware_specs, [str(file_path)], catch_exceptions=False)
 
     assert result.exit_code == 0
-    assert json.loads(file_path.read_text()) == get_hardware_specs()
+    specs = [
+        {"name": name, **get_hardware_specs(hardware)}
+        for name, hardware in hardware_models.items()
+        if not name.startswith("virtual")
+    ]
+    assert json.loads(file_path.read_text()) == specs
