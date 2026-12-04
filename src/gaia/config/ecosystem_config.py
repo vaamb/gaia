@@ -15,7 +15,7 @@ import gaia_validators as gv
 from gaia_validators import safe_enum_from_name
 
 from gaia.config import defaults
-from gaia.config.defaults import ClimateDirection, Direction, WeatherDirection
+from gaia.config.defaults import ClimateDirection, Direction
 from gaia.config.helpers import (
     closest_parameter_hint, format_pydantic_error, remove_missing, to_dt)
 from gaia.config.models import (
@@ -1418,23 +1418,23 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         :return: The default actuator group, None when the parameter has no
                  default actuator group.
         """
-        return defaults.weather_to_group_mapping.get((parameter, "increase"))
+        return defaults.weather_to_group_mapping.get(parameter)
 
     @property
-    def weather_direction_to_group(self) -> dict[WeatherDirection, str]:
+    def weather_direction_to_group(self) -> dict[gv.WeatherParameter, str]:
         """Actuator group of all weather parameters.
 
         A weather parameter without linked actuator has no actuator group, and
         a parameter that is not configured has none either.
         """
-        rv: dict[WeatherDirection, str] = {}
+        rv: dict[gv.WeatherParameter, str] = {}
         for parameter, weather_cfg in self.weather.items():
             actuator_group = weather_cfg.get("linked_actuator")
             if actuator_group is None:
                 # The weather config has not been normalized (yet)
                 actuator_group = self.get_default_weather_linked_actuator(parameter)
             if actuator_group is not None:
-                rv[(parameter, "increase")] = actuator_group
+                rv[parameter] = actuator_group
         return rv
 
     @classmethod

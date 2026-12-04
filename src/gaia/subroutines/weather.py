@@ -89,7 +89,7 @@ class Weather(SubroutineTemplate[Actuator]):
         rv: dict[gv.WeatherParameter, str] = {}
         weather_to_group = self.config.weather_direction_to_group
         for weather_event in self.config.weather:
-            actuator_group = weather_to_group.get((weather_event, "increase"))
+            actuator_group = weather_to_group.get(weather_event)
             if actuator_group is None:
                 self.logger.debug(
                     f"Weather parameter '{weather_event}' has no linked "
@@ -210,7 +210,7 @@ class Weather(SubroutineTemplate[Actuator]):
         weather_cfg = self.config.get_weather_config(weather_parameter)
         weather_to_group = self.config.weather_direction_to_group
         try:
-            return weather_to_group[(weather_cfg.parameter, "increase")]
+            return weather_to_group[weather_cfg.parameter]
         except KeyError:
             raise ValueError(
                 f"Weather parameter '{weather_parameter}' has no linked actuator."
