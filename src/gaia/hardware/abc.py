@@ -12,7 +12,7 @@ from pathlib import Path
 import textwrap
 from types import EllipsisType
 import typing as t
-from typing import Any, Awaitable, Callable, ClassVar, NamedTuple, Self, Type
+from typing import Any, ClassVar, Literal, NamedTuple, Self, Type
 from uuid import UUID, uuid4
 import warnings
 from weakref import WeakValueDictionary
@@ -87,6 +87,15 @@ class SensorRead(NamedTuple):
     sensor_uid: str
     measure: str
     value: float | None
+
+
+Capability = Literal[
+    "actuator",
+    "switch",
+    "dimmer",
+    "sensor",
+    "camera",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +398,7 @@ class Hardware(metaclass=_MetaHardware):
     ecosystems.cfg
     """
     _requirements_error: ClassVar[Exception | None | EllipsisType] = ...
-    capabilities: ClassVar[frozenset[str]]
+    capabilities: ClassVar[frozenset[Capability]]
 
     @classmethod
     def __init_subclass__(cls, **kwargs) -> None:
@@ -1071,7 +1080,7 @@ class WebSocketAddressMixin(HardwareAddressMixin):
 class HardwareTypeMixin(HardwareTypeHint):
     """Marker base for hardware type mixins (Actuator, Sensor, Camera)."""
 
-    capability: ClassVar[str]
+    capability: ClassVar[Capability]
 
 
 class ActuatorMixin(HardwareTypeMixin):
