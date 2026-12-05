@@ -30,21 +30,7 @@ class HardwareSpec(TypedDict):
 
 
 def get_hardware_specs(hardware_cls: type[Hardware]) -> HardwareSpec:
-    def get_interface(hardware_klass: type[Hardware]) -> str:
-        interface = [
-            base.__dict__["interface"]
-            for base in hardware_klass.__mro__
-            if "interface" in base.__dict__
-        ]
-        assert len(interface) == 1, hardware_klass.__name__
-        return interface[0]
-
-    def get_capabilities(hardware_klass: type[Hardware]) -> list[str]:
-        capabilities = hardware_klass.capabilities
-        assert len(capabilities) >= 1, hardware_klass.__name__
-        return sorted(capabilities)
-
     return {
-        "interface": get_interface(hardware_cls),
-        "capabilities": get_capabilities(hardware_cls),
+        "interface": hardware_cls.interface,
+        "capabilities": sorted(hardware_cls.capabilities),
     }

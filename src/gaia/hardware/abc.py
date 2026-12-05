@@ -416,6 +416,18 @@ class Hardware(metaclass=_MetaHardware):
                 f"subclass in its MRO, found {len(address_mixins)}: "
                 f"{[b.__name__ for b in address_mixins]}"
             )
+        # Check interface
+        interfaces = {
+            base.__dict__["interface"]
+            for base in cls.__mro__
+            if "interface" in base.__dict__
+        }
+        if len(interfaces) != 1:
+            raise TypeError(
+                f"{cls.__name__} must include exactly one `interface` in its MRO, "
+                f"found {len(address_mixins)}: {interfaces}"
+            )
+        cls.interface = interfaces.pop()
         # Check types
         type_mixins = {
             base for base in cls.__mro__
@@ -434,7 +446,7 @@ class Hardware(metaclass=_MetaHardware):
         )
         if len(capabilities) < 1:
             raise TypeError(
-                f"{cls.__name__} must include at least one 'capability' in its "
+                f"{cls.__name__} must include at least one `capability` in its "
                 f"MRO, found none."
             )
         cls.capabilities = capabilities
