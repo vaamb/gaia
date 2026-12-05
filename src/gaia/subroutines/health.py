@@ -77,11 +77,10 @@ class Health(SubroutineTemplate[Camera]):
         self.logger.debug(f"Health routine took {routine_time:.1f} s.")
 
     def _compute_if_manageable(self) -> bool:
-        cameras_uid = self.ecosystem.get_hardware_group_uids(gv.HardwareType.camera)
+        cameras = self.ecosystem.get_hardware_with_capability("camera").values()
         any_workable_camera: bool = False
-        for camera_uid in cameras_uid:
-            camera_cfg = self.config.get_hardware_config(camera_uid)
-            measures_name = [measure.name.lower() for measure in camera_cfg.measures]
+        for camera in cameras:
+            measures_name = [measure.name.lower() for measure in camera.measures]
             indices_name = [index.value.lower() for index in indices.keys()]
             if any(measure in indices_name for measure in measures_name):
                 any_workable_camera = True
@@ -123,7 +122,7 @@ class Health(SubroutineTemplate[Camera]):
         self._sending_data_task = None
 
     def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_group_uids(gv.HardwareType.camera))
+        return set(self.ecosystem.get_hardware_with_capability("camera"))
 
     """Routine specific methods"""
     @property

@@ -152,7 +152,7 @@ class Pictures(SubroutineTemplate[Camera]):
                 f"'PICTURE_SIZE'.")
 
     def _compute_if_manageable(self) -> bool:
-        if not self.ecosystem.get_hardware_group_uids(gv.HardwareType.camera):
+        if not self.ecosystem.get_hardware_with_capability("camera"):
             self.logger.warning("No camera detected, disabling Pictures subroutine.")
             return False
         if not self.ecosystem.engine.use_message_broker:
@@ -203,7 +203,7 @@ class Pictures(SubroutineTemplate[Camera]):
         ]
 
     def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_group_uids(gv.HardwareType.camera))
+        return set(self.ecosystem.get_hardware_with_capability("camera"))
 
     async def _refresh(self) -> None:
         # Load required background arrays

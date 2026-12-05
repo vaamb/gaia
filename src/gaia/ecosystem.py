@@ -11,7 +11,7 @@ import gaia_validators as gv
 from gaia.actuator_handler import ActuatorHandler, ActuatorHub
 from gaia.config import EcosystemConfig
 from gaia.exceptions import HardwareNotFound, SubroutineNotFound
-from gaia.hardware.abc import ActuatorMixin, Hardware
+from gaia.hardware.abc import ActuatorMixin, Capability, Hardware
 from gaia.subroutines import (
     Climate, Health, Light, Pictures, Sensors, subroutine_dict,
     subroutine_names, SubroutineNames, SubroutineTemplate, Weather)
@@ -437,6 +437,19 @@ class Ecosystem:
             for uid, hardware in self.hardware.items()
             if hardware_group in hardware.groups
         ]
+
+    def get_hardware_with_capability(self, capability: Capability) -> dict[str, Hardware]:
+        """Return a dict with the UIDs and the corresponding mounted hardware
+        having a given capability.
+
+        :param capability: The hardware capability (e.g. "sensor", "camera").
+        :return: Dict of hardware UIDs and the corresponding mounted hardware.
+        """
+        return {
+            uid: hardware
+            for uid, hardware in self.hardware.items()
+            if capability in hardware.capabilities
+        }
 
     async def add_hardware(
             self,

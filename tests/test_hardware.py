@@ -245,12 +245,15 @@ async def test_i2c_address_injection(virtual_ecosystem: VirtualEcosystem):
 
 
 def test_hardware_specs():
-    specs = {spec["name"]: spec for spec in get_hardware_specs()}
+    specs = {
+        name: get_hardware_specs(hardware)
+        for name, hardware in hardware_models.items()
+        if not name.startswith("virtual")
+    }
 
     # Capabilities are gathered along the MRO, so composite mixins report all
     #  of them, including the ones from intermediate mixins
     assert specs["gpioDimmable"] == {
-        "name": "gpioDimmable",
         "interface": "GPIO",
         "capabilities": ["actuator", "dimmer", "switch"],
     }

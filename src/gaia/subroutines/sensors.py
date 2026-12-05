@@ -89,7 +89,7 @@ class Sensors(SubroutineTemplate[Sensor]):
             await self.trigger_climate_routine()
 
     def _compute_if_manageable(self) -> bool:
-        if self.ecosystem.get_hardware_group_uids(gv.HardwareType.sensor):
+        if self.ecosystem.get_hardware_with_capability("sensor"):
             return True
         else:
             self.logger.warning("No sensor detected.")
@@ -130,7 +130,7 @@ class Sensors(SubroutineTemplate[Sensor]):
 
     """API calls"""
     def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_group_uids(gv.HardwareType.sensor))
+        return set(self.ecosystem.get_hardware_with_capability("sensor"))
 
     async def _refresh(self) -> None:
         # Refresh climate and light subroutines if they are running

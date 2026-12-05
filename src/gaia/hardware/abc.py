@@ -12,7 +12,7 @@ from pathlib import Path
 import textwrap
 from types import EllipsisType
 import typing as t
-from typing import Any, Awaitable, Callable, ClassVar, NamedTuple, Self, Type
+from typing import Any, ClassVar, Literal, NamedTuple, Self, Type
 from uuid import UUID, uuid4
 import warnings
 from weakref import WeakValueDictionary
@@ -87,6 +87,24 @@ class SensorRead(NamedTuple):
     sensor_uid: str
     measure: str
     value: float | None
+
+
+Capability = Literal[
+    "actuator",
+    "camera",
+    "dimmer",
+    "sensor",
+    "switch",
+]
+
+
+Interface = Literal[
+    "GPIO",
+    "I2C",
+    "OneWire",
+    "PiCamera",
+    "WebSocket",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -389,12 +407,14 @@ class Hardware(metaclass=_MetaHardware):
     ecosystems.cfg
     """
     _requirements_error: ClassVar[Exception | None | EllipsisType] = ...
+    capabilities: ClassVar[frozenset[Capability]]
 
     @classmethod
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if inspect.isabstract(cls):
             return  # abstract classes don't need a hardware mixin yet
+        # Check address
         address_mixins = {
             base for base in cls.__mro__
             if HardwareAddressMixin in getattr(base, "__bases__", ())
@@ -405,6 +425,19 @@ class Hardware(metaclass=_MetaHardware):
                 f"subclass in its MRO, found {len(address_mixins)}: "
                 f"{[b.__name__ for b in address_mixins]}"
             )
+        # Check interface
+        interfaces = {
+            base.__dict__["interface"]
+            for base in cls.__mro__
+            if "interface" in base.__dict__
+        }
+        if len(interfaces) != 1:
+            raise TypeError(
+                f"{cls.__name__} must include exactly one `interface` in its MRO, "
+                f"found {len(address_mixins)}: {interfaces}"
+            )
+        cls.interface = interfaces.pop()
+        # Check types
         type_mixins = {
             base for base in cls.__mro__
             if HardwareTypeMixin in getattr(base, "__bases__", ())
@@ -414,6 +447,18 @@ class Hardware(metaclass=_MetaHardware):
                 f"{cls.__name__} must include at least one HardwareTypeMixin "
                 f"subclass in its MRO, found none."
             )
+        # Check capabilities
+        capabilities = frozenset(
+            base.__dict__["capability"]
+            for base in cls.__mro__
+            if "capability" in base.__dict__
+        )
+        if len(capabilities) < 1:
+            raise TypeError(
+                f"{cls.__name__} must include at least one `capability` in its "
+                f"MRO, found none."
+            )
+        cls.capabilities = capabilities
 
     def __init__(
             self,
@@ -712,7 +757,7 @@ class HardwareTypeHint(ABC):
 class HardwareAddressMixin(HardwareTypeHint):
     """Marker base for hardware address-protocol mixins."""
 
-    interface: ClassVar[str]
+    interface: ClassVar[Interface]
 
 
 class gpioAddressMixin(HardwareAddressMixin):
@@ -1056,7 +1101,7 @@ class WebSocketAddressMixin(HardwareAddressMixin):
 class HardwareTypeMixin(HardwareTypeHint):
     """Marker base for hardware type mixins (Actuator, Sensor, Camera)."""
 
-    capability: ClassVar[str]
+    capability: ClassVar[Capability]
 
 
 class ActuatorMixin(HardwareTypeMixin):
