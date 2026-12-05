@@ -4,14 +4,15 @@ from copy import deepcopy
 import logging
 import sys
 import typing
-from typing import cast, Literal, overload, Self
+from typing import cast, Literal, Mapping, overload, Self
 
 import gaia_validators as gv
 
 from gaia.actuator_handler import ActuatorHandler, ActuatorHub
 from gaia.config import EcosystemConfig
 from gaia.exceptions import HardwareNotFound, SubroutineNotFound
-from gaia.hardware.abc import ActuatorMixin, Capability, Hardware
+from gaia.hardware.abc import (
+    Actuator, ActuatorMixin, Camera, Capability, Hardware, Sensor)
 from gaia.subroutines import (
     Climate, Health, Light, Pictures, Sensors, subroutine_dict,
     subroutine_names, SubroutineNames, SubroutineTemplate, Weather)
@@ -438,7 +439,22 @@ class Ecosystem:
             if hardware_group in hardware.groups
         ]
 
-    def get_hardware_with_capability(self, capability: Capability) -> dict[str, Hardware]:
+    @overload
+    def get_hardware_with_capability(
+        self, capability: Literal["actuator", "dimmer", "switch"]
+    ) -> Mapping[str, Actuator]: ...
+
+    @overload
+    def get_hardware_with_capability(
+        self, capability: Literal["camera"]
+    ) -> Mapping[str, Camera]: ...
+
+    @overload
+    def get_hardware_with_capability(
+        self, capability: Literal["sensor"]
+    ) -> Mapping[str, Sensor]: ...
+
+    def get_hardware_with_capability(self, capability: Capability) -> Mapping[str, Hardware]:
         """Return a dict with the UIDs and the corresponding mounted hardware
         having a given capability.
 
