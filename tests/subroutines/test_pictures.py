@@ -28,7 +28,7 @@ class TestPictureSubroutine:
         assert not pictures_subroutine.manageable
 
     async def test_hardware_needed(self, pictures_subroutine: Pictures):
-        uids = pictures_subroutine.get_hardware_needed_uid()
+        uids = pictures_subroutine.hardware.keys()
         assert uids == {test_data.camera_uid}
 
     async def test_routine(self, pictures_subroutine: Pictures):

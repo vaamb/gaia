@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Any, Callable, Coroutine, Type
+from typing import Any, Callable, Coroutine, Mapping
 
 from apscheduler.triggers.cron import CronTrigger
 
@@ -12,7 +12,7 @@ from gaia.subroutines.template import SubroutineTemplate
 
 
 class Weather(SubroutineTemplate[Actuator]):
-    _hardware_choices: dict[str, Type[Actuator]] = actuator_models
+    _hardware_choices: dict[str, type[Actuator]] = actuator_models
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -53,12 +53,14 @@ class Weather(SubroutineTemplate[Actuator]):
         for weather_parameter in [*self._active_parameters]:
             await self._inactivate_actuator_handler(weather_parameter)
 
-    def get_hardware_needed_uid(self) -> set[str]:
-        hardware_needed: set[str] = set()
-        for actuator_group in self.compute_expected_actuators().values():
-            extra = set(self.ecosystem.get_hardware_group_uids(actuator_group))
-            hardware_needed = hardware_needed | extra
-        return hardware_needed
+    @property
+    def hardware(self) -> Mapping[str, Actuator]:
+        actuator_groups = {*self.compute_expected_actuators().values()}
+        return {
+            uid: hardware
+            for uid, hardware in self.ecosystem.get_hardware_with_capability("actuator").items()
+            if hardware.groups & actuator_groups
+        }
 
     async def _refresh(self) -> None:
         # Remove all jobs to make sure they will be updated if they changed

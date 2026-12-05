@@ -34,7 +34,7 @@ class TestSensorsSubroutine:
     async def test_manageable(self, ecosystem: Ecosystem, sensors_subroutine: Sensors):
         assert sensors_subroutine.manageable
 
-        for hardware_uid in sensors_subroutine.get_hardware_needed_uid():
+        for hardware_uid in sensors_subroutine.hardware.keys():
             ecosystem.config.delete_hardware(hardware_uid)
 
         await ecosystem.refresh_hardware()
@@ -42,7 +42,7 @@ class TestSensorsSubroutine:
         assert not sensors_subroutine.manageable
 
     async def test_hardware_needed(self, sensors_subroutine: Sensors):
-        uids = sensors_subroutine.get_hardware_needed_uid()
+        uids = sensors_subroutine.hardware.keys()
         assert uids == {test_data.sensor_uid}
 
     async def test_routine(self, sensors_subroutine: Sensors):

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 import logging
-import typing as t
 from time import monotonic
-from typing import cast, Any, Generic, Type, TypeVar
+import typing as t
+from typing import Any, Generic, Mapping, TypeVar
 
 from gaia.hardware.abc import Actuator, Camera, Sensor
 
@@ -18,7 +18,7 @@ HardwareT = TypeVar("HardwareT", bound=Actuator | Camera | Sensor)
 
 
 class SubroutineTemplate(ABC, Generic[HardwareT]):
-    _hardware_choices: dict[str, Type[HardwareT]]
+    _hardware_choices: dict[str, type[HardwareT]]
 
     def __init__(self, ecosystem: Ecosystem) -> None:
         """Base class to manage an ecosystem subroutine"""
@@ -90,7 +90,7 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
         return self._compute_if_manageable()
 
     @property
-    def hardware_choices(self) -> dict[str, Type[HardwareT]]:
+    def hardware_choices(self) -> dict[str, type[HardwareT]]:
         return self._hardware_choices
 
     # ---------------------------------------------------------------------------
@@ -108,16 +108,9 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
         self.logger.debug(
             f"{self.name.capitalize()} routine finished in {routine_time:.1f} s.")
 
-    @abstractmethod
-    def get_hardware_needed_uid(self) -> set[str]:
-        raise NotImplementedError("This method must be implemented in a subclass.")
-
     @property
-    def hardware(self) -> dict[str, HardwareT]:
-        return {
-            uid: cast(HardwareT, self.ecosystem.hardware[uid])
-            for uid in self.get_hardware_needed_uid()
-        }
+    @abstractmethod
+    def hardware(self) -> Mapping[str, HardwareT]: ...
 
     async def refresh(self) -> None:
         """Refresh the subroutine state based on the current configuration.

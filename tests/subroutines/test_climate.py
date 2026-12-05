@@ -54,7 +54,7 @@ class TestClimateSubroutine:
         ecosystem.config.environment["climate"] = climate_config
 
     async def test_hardware_needed(self, climate_subroutine: Climate):
-        uids = climate_subroutine.get_hardware_needed_uid()
+        uids = climate_subroutine.hardware.keys()
         assert uids == {
             test_data.heater_uid,
             test_data.humidifier_uid,

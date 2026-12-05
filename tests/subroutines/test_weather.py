@@ -38,7 +38,7 @@ class TestWeatherSubroutine:
         assert not weather_subroutine.manageable
 
     async def test_hardware_needed(self, weather_subroutine: Weather):
-        uids = weather_subroutine.get_hardware_needed_uid()
+        uids = weather_subroutine.hardware.keys()
         assert uids == {test_data.humidifier_uid}
 
     async def test_routine(self, weather_subroutine: Weather):

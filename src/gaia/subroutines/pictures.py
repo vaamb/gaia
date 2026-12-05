@@ -5,13 +5,11 @@ from asyncio import Task
 from math import ceil
 from time import monotonic
 import typing as t
-from typing import Type, TypedDict
+from typing import Mapping, TypedDict
 
 # from anyio.to_process import run_sync as run_sync_in_process  # Crashes somehow
 from anyio.to_thread import run_sync
 from apscheduler.triggers.interval import IntervalTrigger
-
-import gaia_validators as gv
 
 from gaia.dependencies import check_dependencies
 from gaia.hardware import camera_models
@@ -35,7 +33,7 @@ _null_scored_image: ScoredImage = {
 
 
 class Pictures(SubroutineTemplate[Camera]):
-    _hardware_choices: dict[str, Type[Camera]] = camera_models
+    _hardware_choices: dict[str, type[Camera]] = camera_models
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -202,8 +200,9 @@ class Pictures(SubroutineTemplate[Camera]):
             if scored_array["image"] is not None
         ]
 
-    def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_with_capability("camera"))
+    @property
+    def hardware(self) -> Mapping[str, Camera]:
+        return self.ecosystem.get_hardware_with_capability("camera")
 
     async def _refresh(self) -> None:
         # Load required background arrays
