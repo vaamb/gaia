@@ -396,6 +396,7 @@ class Hardware(metaclass=_MetaHardware):
         super().__init_subclass__(**kwargs)
         if inspect.isabstract(cls):
             return  # abstract classes don't need a hardware mixin yet
+        # Check address
         address_mixins = {
             base for base in cls.__mro__
             if HardwareAddressMixin in getattr(base, "__bases__", ())
@@ -406,6 +407,7 @@ class Hardware(metaclass=_MetaHardware):
                 f"subclass in its MRO, found {len(address_mixins)}: "
                 f"{[b.__name__ for b in address_mixins]}"
             )
+        # Check types
         type_mixins = {
             base for base in cls.__mro__
             if HardwareTypeMixin in getattr(base, "__bases__", ())
@@ -415,11 +417,18 @@ class Hardware(metaclass=_MetaHardware):
                 f"{cls.__name__} must include at least one HardwareTypeMixin "
                 f"subclass in its MRO, found none."
             )
-        cls.capabilities = frozenset(
+        # Check capabilities
+        capabilities = frozenset(
             base.__dict__["capability"]
             for base in cls.__mro__
             if "capability" in base.__dict__
         )
+        if len(capabilities) < 1:
+            raise TypeError(
+                f"{cls.__name__} must include at least one 'capability' in its "
+                f"MRO, found none."
+            )
+        cls.capabilities = capabilities
 
     def __init__(
             self,
