@@ -91,10 +91,19 @@ class SensorRead(NamedTuple):
 
 Capability = Literal[
     "actuator",
-    "switch",
+    "camera",
     "dimmer",
     "sensor",
-    "camera",
+    "switch",
+]
+
+
+Interface = Literal[
+    "GPIO",
+    "I2C",
+    "OneWire",
+    "PiCamera",
+    "WebSocket",
 ]
 
 
@@ -748,7 +757,7 @@ class HardwareTypeHint(ABC):
 class HardwareAddressMixin(HardwareTypeHint):
     """Marker base for hardware address-protocol mixins."""
 
-    interface: ClassVar[str]
+    interface: ClassVar[Interface]
 
 
 class gpioAddressMixin(HardwareAddressMixin):

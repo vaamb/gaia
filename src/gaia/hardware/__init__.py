@@ -1,6 +1,6 @@
 from typing import Type, TypedDict
 
-from gaia.hardware.abc import Hardware
+from gaia.hardware.abc import Hardware, Capability, Interface
 from gaia.hardware.actuators import actuator_models
 from gaia.hardware.actuators.GPIO import (
     gpioDimmable, gpioSwitch, gpio_actuator_models)
@@ -25,8 +25,8 @@ hardware_models: dict[str, Type[Hardware]] = {
 
 
 class HardwareSpec(TypedDict):
-    interface: str
-    capabilities: list[str]
+    interface: Interface
+    capabilities: list[Capability]
 
 
 def get_hardware_specs(hardware_cls: type[Hardware]) -> HardwareSpec:
