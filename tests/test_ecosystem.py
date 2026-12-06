@@ -190,6 +190,17 @@ class TestEcosystem:
 
         assert test_data.light_uid not in ecosystem.hardware
 
+    async def test_get_actuators(self, ecosystem: Ecosystem):
+        assert ecosystem.get_actuators("light").keys() == {test_data.light_uid}
+        assert ecosystem.get_actuators("cooler") == {}
+
+        # A sensor in the "light" group is not one of its actuators
+        ecosystem.config.update_hardware(test_data.sensor_uid, groups=["light"])
+        await ecosystem.refresh_hardware()
+
+        assert "light" in ecosystem.hardware[test_data.sensor_uid].groups
+        assert ecosystem.get_actuators("light").keys() == {test_data.light_uid}
+
     async def test_actuators_data(self, ecosystem: Ecosystem):
         actuator_states = ecosystem.actuator_hub.as_dict()
         assert actuator_states
