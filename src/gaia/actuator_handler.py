@@ -332,11 +332,7 @@ class ActuatorHandler:
 
     def get_linked_actuators(self) -> list[Actuator]:
         if self._actuators is None:
-            self._actuators = [
-                hardware
-                for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
-                if self.group in hardware.groups
-            ]
+            self._actuators = [*self.ecosystem.get_actuators(self.group).values()]
         return self._actuators
 
     def reset_cached_actuators(self) -> None:
@@ -385,12 +381,7 @@ class ActuatorHandler:
             )
 
     def _check_actuator_available(self) -> None:
-        actuators_available = [
-            hardware
-            for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
-            if self.group in hardware.groups
-        ]
-        if not actuators_available:
+        if not self.ecosystem.get_actuators(self.group):
             raise RuntimeError(
                 f"No actuator '{self.group}' available."
             )

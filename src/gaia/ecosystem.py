@@ -4,7 +4,7 @@ from copy import deepcopy
 import logging
 import sys
 import typing
-from typing import cast, Literal, Mapping, overload, Self
+from typing import Literal, Mapping, overload, Self
 
 import gaia_validators as gv
 
@@ -422,22 +422,21 @@ class Ecosystem:
         )
         return hardware_needed - self._failing_hardware.keys()
 
-    def get_hardware_group_uids(
-        self,
-        hardware_group: str | gv.HardwareType,
-    ) -> list[str]:
-        """Return the UIDs of all hardware belonging to a specific group.
+    def get_actuators(self, actuator_group: str) -> dict[str, Actuator]:
+        """Return a dict with the UIDs and the corresponding mounted actuators
+        belonging to an actuator group.
 
-        :param hardware_group: The hardware group name or HardwareType enum.
-        :return: List of hardware UIDs that belong to the specified group.
+        :param actuator_group: The actuator group name.
+        :return: Dict of actuator UIDs and the corresponding mounted actuators.
         """
-        if isinstance(hardware_group, gv.HardwareType):
-            hardware_group = cast(str, hardware_group.name)
-        return [
-            uid
+        return {
+            uid: hardware
             for uid, hardware in self.hardware.items()
-            if hardware_group in hardware.groups
-        ]
+            if (
+                    isinstance(hardware, Actuator)
+                    and actuator_group in hardware.groups
+            )
+        }
 
     @overload
     def get_hardware_with_capability(
