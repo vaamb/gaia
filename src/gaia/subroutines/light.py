@@ -5,7 +5,7 @@ from asyncio import CancelledError, Task
 from statistics import mean
 from time import monotonic
 import typing
-from typing import Type
+from typing import Mapping
 
 import gaia_validators as gv
 
@@ -20,7 +20,7 @@ if typing.TYPE_CHECKING:
 
 
 class Light(SubroutineTemplate[Actuator]):
-    _hardware_choices: dict[str, Type[Actuator]] = actuator_models
+    _hardware_choices: dict[str, type[Actuator]] = actuator_models
 
     def __init__(self, *args, **kwargs) -> None:
         # Parent template
@@ -68,7 +68,7 @@ class Light(SubroutineTemplate[Actuator]):
 
     def _compute_if_manageable(self) -> bool:
         if all((
-                self.ecosystem.get_hardware_group_uids(self._get_actuator_group()),
+                self.hardware,
                 bool(self.config.lighting_hours.morning_start),
         )):
             return True
@@ -116,9 +116,14 @@ class Light(SubroutineTemplate[Actuator]):
         self._handler_mode = None
         self._remove_pid()
 
-    def get_hardware_needed_uid(self) -> set[str]:
+    @property
+    def hardware(self) -> Mapping[str, Actuator]:
         actuator_group: str = self._get_actuator_group()
-        return set(self.ecosystem.get_hardware_group_uids(actuator_group))
+        return {
+            uid: hardware
+            for uid, hardware in self.ecosystem.get_hardware_with_capability("actuator").items()
+            if actuator_group in hardware.groups
+        }
 
     async def _refresh(self) -> None:
         # Make sure PID is in sync with actuator handler

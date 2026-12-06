@@ -5,7 +5,7 @@ from asyncio import Task
 from datetime import datetime, timezone
 from time import monotonic
 import typing as t
-from typing import Type, TypedDict
+from typing import Mapping, TypedDict
 
 from anyio.to_thread import run_sync
 from apscheduler.triggers.cron import CronTrigger
@@ -39,7 +39,7 @@ class _PartialHealthRecord(TypedDict):
 
 
 class Health(SubroutineTemplate[Camera]):
-    _hardware_choices: dict[str, Type[Camera]] = camera_models
+    _hardware_choices: dict[str, type[Camera]] = camera_models
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -121,8 +121,9 @@ class Health(SubroutineTemplate[Camera]):
             f"{self.ecosystem.uid}-health_routine")
         self._sending_data_task = None
 
-    def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_with_capability("camera"))
+    @property
+    def hardware(self) -> Mapping[str, Camera]:
+        return self.ecosystem.get_hardware_with_capability("camera")
 
     """Routine specific methods"""
     @property
@@ -243,7 +244,7 @@ class Health(SubroutineTemplate[Camera]):
         else:
             self.plants_health = gv.Empty()
 
-    async def _log_data(self, db_model: Type[SensorBuffer | SensorRecord]) -> None:
+    async def _log_data(self, db_model: type[SensorBuffer | SensorRecord]) -> None:
         async with self.ecosystem.engine.db.scoped_session() as session:
             if gv.is_empty(self._plants_health):
                 self.logger.info("No health data to log.")

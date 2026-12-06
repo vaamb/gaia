@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from time import monotonic
 import typing as t
-from typing import Type
+from typing import Mapping
 
 import gaia_validators as gv
 
@@ -11,7 +11,6 @@ from gaia.config.defaults import Direction, ClimateDirection
 from gaia.hardware import actuator_models
 from gaia.hardware.abc import Actuator
 from gaia.subroutines.template import SubroutineTemplate
-
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from gaia.actuator_handler import ActuatorHandler
@@ -22,7 +21,7 @@ MISSES_BEFORE_STOP = 5
 
 
 class Climate(SubroutineTemplate[Actuator]):
-    _hardware_choices: dict[str, Type[Actuator]] = actuator_models
+    _hardware_choices: dict[str, type[Actuator]] = actuator_models
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -86,12 +85,14 @@ class Climate(SubroutineTemplate[Actuator]):
             self._remove_pid(climate_parameter)
         self._pids = None
 
-    def get_hardware_needed_uid(self) -> set[str]:
-        hardware_needed: set[str] = set()
-        for actuator_group in self.compute_expected_actuators().values():
-            extra = set(self.ecosystem.get_hardware_group_uids(actuator_group))
-            hardware_needed = hardware_needed | extra
-        return hardware_needed
+    @property
+    def hardware(self) -> Mapping[str, Actuator]:
+        actuator_groups = {*self.compute_expected_actuators().values()}
+        return {
+            uid: hardware
+            for uid, hardware in self.ecosystem.get_hardware_with_capability("actuator").items()
+            if hardware.groups & actuator_groups
+        }
 
     async def _refresh(self) -> None:
         expected = self.compute_expected_actuators()
@@ -213,6 +214,11 @@ class Climate(SubroutineTemplate[Actuator]):
             return {}
 
         # Check if there are actuator groups available and map them with climate parameters
+        actuator_groups: set[str] = {
+            group
+            for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
+            for group in hardware.groups
+        }
         rv: dict[ClimateDirection, str] = {}
         climate_to_group = self.config.climate_direction_to_group
         for climate_param in regulated_parameters:
@@ -222,7 +228,7 @@ class Climate(SubroutineTemplate[Actuator]):
                     actuator_group = climate_to_group[(climate_param, direction)]
                 except KeyError:
                     continue
-                if self.ecosystem.get_hardware_group_uids(actuator_group):
+                if actuator_group in actuator_groups:
                     rv[(climate_param, direction)] = actuator_group
         if not rv:
             self.logger.debug("No climatic actuator detected.")

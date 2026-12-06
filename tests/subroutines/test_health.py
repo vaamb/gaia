@@ -36,7 +36,7 @@ class TestHealthSubroutine:
         assert not health_subroutine.manageable
 
     async def test_hardware_needed(self, health_subroutine: Health):
-        uids = health_subroutine.get_hardware_needed_uid()
+        uids = health_subroutine.hardware.keys()
         assert uids == {test_data.camera_uid}
 
     async def test_routine(self, health_subroutine: Health):

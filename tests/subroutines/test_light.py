@@ -27,7 +27,7 @@ class TestLightSubroutine:
         assert not light_subroutine.manageable
 
     async def test_hardware_needed(self, light_subroutine: Light):
-        uids = light_subroutine.get_hardware_needed_uid()
+        uids = light_subroutine.hardware.keys()
         assert uids == {test_data.light_uid}
 
     async def test_actuator_group_unlinked(self, ecosystem: Ecosystem, light_subroutine: Light):
@@ -38,7 +38,7 @@ class TestLightSubroutine:
             linked_actuators={"increase": None, "decrease": None},
         )
 
-        assert light_subroutine.get_hardware_needed_uid() == {test_data.light_uid}
+        assert light_subroutine.hardware.keys() == {test_data.light_uid}
         assert "light" in ecosystem.config.get_actuator_groups()
 
     async def test_turn_light(self, light_subroutine: Light):

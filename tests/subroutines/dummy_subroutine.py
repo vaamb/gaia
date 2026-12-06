@@ -1,10 +1,12 @@
 from enum import IntFlag
+from typing import Mapping
 
 from pydantic import Field, RootModel
 
 import gaia_validators as gv
 
 from gaia.config.models import EcosystemConfigValidator as _EcosystemConfigValidator
+from gaia.hardware.abc import Hardware
 from gaia.subroutines.template import SubroutineTemplate
 
 
@@ -45,8 +47,9 @@ class Dummy(SubroutineTemplate):
     async def _stop(self) -> None:
         pass
 
-    def get_hardware_needed_uid(self) -> set[str]:
-        return set()
+    @property
+    def hardware(self) -> Mapping[str, Hardware]:
+        return {}
 
     async def _routine(self) -> None:
         pass

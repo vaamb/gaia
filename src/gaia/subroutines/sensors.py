@@ -7,14 +7,14 @@ from math import floor
 from statistics import mean
 from time import monotonic
 import typing as t
-from typing import cast, Literal, NamedTuple, Type
+from typing import cast, Literal, Mapping, NamedTuple
 
 from apscheduler.triggers.interval import IntervalTrigger
 
 import gaia_validators as gv
 
 from gaia.hardware import sensor_models
-from gaia.hardware.abc import Sensor, SensorRead
+from gaia.hardware.abc import Sensor
 from gaia.subroutines.template import SubroutineTemplate
 
 
@@ -37,7 +37,7 @@ class ParameterLimits(NamedTuple):
 
 
 class Sensors(SubroutineTemplate[Sensor]):
-    _hardware_choices: dict[str, Type[Sensor]] = sensor_models
+    _hardware_choices: dict[str, type[Sensor]] = sensor_models
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -128,9 +128,9 @@ class Sensors(SubroutineTemplate[Sensor]):
                 pass
         self._sending_data_task = None
 
-    """API calls"""
-    def get_hardware_needed_uid(self) -> set[str]:
-        return set(self.ecosystem.get_hardware_with_capability("sensor"))
+    @property
+    def hardware(self) -> Mapping[str, Sensor]:
+        return self.ecosystem.get_hardware_with_capability("sensor")
 
     async def _refresh(self) -> None:
         # Refresh climate and light subroutines if they are running
@@ -141,6 +141,7 @@ class Sensors(SubroutineTemplate[Sensor]):
             light_subroutine: Light = self.ecosystem.get_subroutine("light")
             light_subroutine.reset_light_sensors()
 
+    """Routine specific methods"""
     @property
     def sensors_data(self) -> gv.SensorsData | gv.Empty:
         #async with self._data_lock:
