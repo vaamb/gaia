@@ -68,6 +68,9 @@ _Contracts: gaia ↔ ouranos-core v2_
   `Ecosystem.get_hardware_with_capability()`. `SubroutineTemplate.hardware` is now an
   abstract property that each subroutine implements.
   `SubroutineTemplate.get_hardware_needed_uid()` is removed (#551, #552)
+- `Ecosystem.get_hardware_group_uids()` is replaced by `Ecosystem.get_actuators()`, which
+  returns the mounted actuators of an actuator group, and is used by the subroutines and
+  `ActuatorHandler` alike (#553)
 
 ### Development
 - Sandbox script (`scripts/utils/sandbox.sh`) to run the install and update
@@ -111,7 +114,8 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Resetting an `ActuatorHandler` whose actuators are all gone no longer raises, so a
   subroutine can release a handler whose hardware was removed (#545)
 - A non-actuator hardware (e.g. a sensor) placed in an actuator group no longer makes that
-  group available to Climate and Weather, nor counts as one of their hardware (#552)
+  group available to Climate, Light, Weather or its `ActuatorHandler`, nor counts as one of
+  their hardware (#552)
 - When a weather event ends on an actuator group in automatic mode, the group now goes back
   to what Climate last asked for, rather than to the status and level it had before the
   event (#541)
