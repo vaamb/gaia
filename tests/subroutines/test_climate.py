@@ -71,6 +71,18 @@ class TestClimateSubroutine:
             ("humidity", "increase"): "fogger",
         }
 
+    async def test_non_actuator_in_actuator_group(
+            self,
+            ecosystem: Ecosystem,
+            climate_subroutine: Climate,
+    ):
+        # A sensor in the "cooler" group does not make the group available
+        ecosystem.config.update_hardware(test_data.sensor_uid, groups=["cooler"])
+        await ecosystem.refresh_hardware()
+
+        assert test_data.sensor_uid not in climate_subroutine.hardware
+        assert ("temperature", "decrease") not in climate_subroutine.compute_expected_actuators()
+
     async def test_turn_actuator(self, climate_subroutine: Climate):
         valid_actuator_group: str = cast(str, gv.HardwareType.heater.name)
         invalid_actuator_group: str = cast(str, gv.HardwareType.cooler.name)
