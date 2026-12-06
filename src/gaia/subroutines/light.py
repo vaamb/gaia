@@ -118,12 +118,7 @@ class Light(SubroutineTemplate[Actuator]):
 
     @property
     def hardware(self) -> Mapping[str, Actuator]:
-        actuator_group: str = self._get_actuator_group()
-        return {
-            uid: hardware
-            for uid, hardware in self.ecosystem.get_hardware_with_capability("actuator").items()
-            if actuator_group in hardware.groups
-        }
+        return self.ecosystem.get_actuators(self._get_actuator_group())
 
     async def _refresh(self) -> None:
         # Make sure PID is in sync with actuator handler
