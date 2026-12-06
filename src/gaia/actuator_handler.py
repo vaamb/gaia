@@ -334,11 +334,8 @@ class ActuatorHandler:
         if self._actuators is None:
             self._actuators = [
                 hardware
-                for hardware in self.ecosystem.hardware.values()
-                if (
-                        self.group in hardware.groups
-                        and isinstance(hardware, Actuator)
-                )
+                for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
+                if self.group in hardware.groups
             ]
         return self._actuators
 
@@ -388,7 +385,12 @@ class ActuatorHandler:
             )
 
     def _check_actuator_available(self) -> None:
-        if not self.ecosystem.get_hardware_group_uids(self.group):
+        actuators_available = [
+            hardware
+            for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
+            if self.group in hardware.groups
+        ]
+        if not actuators_available:
             raise RuntimeError(
                 f"No actuator '{self.group}' available."
             )

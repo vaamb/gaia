@@ -88,6 +88,11 @@ class Weather(SubroutineTemplate[Actuator]):
 
         The keys are the weather events and the values are the associated actuator
         groups"""
+        actuator_groups: set[str] = {
+            group
+            for hardware in self.ecosystem.get_hardware_with_capability("actuator").values()
+            for group in hardware.groups
+        }
         rv: dict[gv.WeatherParameter, str] = {}
         weather_to_group = self.config.weather_direction_to_group
         for weather_event in self.config.weather:
@@ -98,7 +103,7 @@ class Weather(SubroutineTemplate[Actuator]):
                     f"actuator, it will not be managed.")
                 continue
             # Make sure the actuator group is available
-            if self.ecosystem.get_hardware_group_uids(actuator_group):
+            if actuator_group in actuator_groups:
                 rv[weather_event] = actuator_group
         return rv
 

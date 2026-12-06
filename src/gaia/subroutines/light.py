@@ -68,7 +68,7 @@ class Light(SubroutineTemplate[Actuator]):
 
     def _compute_if_manageable(self) -> bool:
         if all((
-                self.ecosystem.get_hardware_group_uids(self._get_actuator_group()),
+                self.hardware,
                 bool(self.config.lighting_hours.morning_start),
         )):
             return True
