@@ -22,7 +22,7 @@ from gaia.config.base import BaseConfig
 from gaia.config.ecosystem_config import _MetaEcosystemConfig, EcosystemConfig
 from gaia.config.helpers import (
     dump_json, dump_yaml, event_wait, file_checksum, format_pydantic_error, load_json,
-    load_yaml, remove_missing, validate_from_root_model)
+    load_yaml, validate_from_root_model)
 from gaia.config.models import (
     CacheType, ChaosMemory, ChaosMemoryRootValidator, ChaosMemoryValidator,
     ConfigType, ConfigValidationError, CoordinatesDict, DEFAULT_PLACE,
@@ -562,11 +562,10 @@ class EngineConfig(metaclass=SingletonMeta):
             **updating_values: Unpack[EcosystemBaseUpdateDict],
     ) -> None:
         ecosystem_ids = self.get_IDs(ecosystem_id)
-        info = remove_missing(updating_values)  # ty: ignore[invalid-argument-type]
-        if "name" in info:
-            self.ecosystems_config_dict[ecosystem_ids.uid]["name"] = info["name"]
-        if "status" in info:
-            self.ecosystems_config_dict[ecosystem_ids.uid]["status"] = info["status"]
+        if "name" in updating_values:
+            self.ecosystems_config_dict[ecosystem_ids.uid]["name"] = updating_values["name"]
+        if "status" in updating_values:
+            self.ecosystems_config_dict[ecosystem_ids.uid]["status"] = updating_values["status"]
 
     def delete_ecosystem(self, ecosystem_id: str) -> None:
         ecosystem_ids = self.get_IDs(ecosystem_id)

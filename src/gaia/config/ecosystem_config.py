@@ -16,8 +16,7 @@ from gaia_validators import safe_enum_from_name
 
 from gaia.config import defaults
 from gaia.config.defaults import ClimateDirection, Direction
-from gaia.config.helpers import (
-    closest_parameter_hint, format_pydantic_error, remove_missing, to_dt)
+from gaia.config.helpers import closest_parameter_hint, format_pydantic_error, to_dt
 from gaia.config.models import (
     AnonymousHardwareConfigDictInput, CacheType, ChaosMemoryValidator, ConfigType,
     ConfigValidationError, DEFAULT_PLACE, EcosystemConfigDict, EnvironmentConfigDict,
@@ -984,7 +983,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"{closest_parameter_hint(parameter, self.climate.keys())}"
             )
         current_value: gv.AnonymousClimateConfigDict = self.climate[parameter].copy()
-        current_value.update(**remove_missing(value))  # ty: ignore[invalid-argument-type]
+        current_value.update(value)
         self.set_climate_parameter(parameter, **current_value)
 
     def delete_climate_parameter(
@@ -1209,7 +1208,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"{closest_parameter_hint(parameter, self.weather.keys())}"
             )
         current_value: gv.AnonymousWeatherConfigDict = self.weather[parameter].copy()
-        current_value.update(**remove_missing(value))  # ty: ignore[invalid-argument-type]
+        current_value.update(value)
         self.set_weather_parameter(parameter, **current_value)
 
     def delete_weather_parameter(
@@ -1682,7 +1681,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         # Replace uid with a special uid for validation so it doesn't conflict
         # with existing hardware
         hardware_dict["uid"] = "__validation__"
-        hardware_dict.update(**remove_missing(updating_values))  # ty: ignore[invalid-argument-type]
+        hardware_dict.update(updating_values)
         hardware_dict = self.validate_hardware_dict(hardware_dict)
         # Don't check address if not trying to update it. To do so, do not pass any address
         # against which to check
@@ -1803,7 +1802,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         anonymous_plant_dict = self.plants_dict[uid].copy()
         plant_dict: gv.PlantConfigDict = \
             gv.to_identified(anonymous_plant_dict, {"uid": uid})
-        plant_dict.update(**remove_missing(updating_values))  # ty: ignore[invalid-argument-type]
+        plant_dict.update(updating_values)
         try:
             plant_dict = gv.PlantConfig(**plant_dict).model_dump()
         except pydantic.ValidationError as e:
