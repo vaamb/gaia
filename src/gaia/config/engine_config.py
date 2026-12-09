@@ -28,8 +28,8 @@ from gaia.config.models import (
     ConfigType, ConfigValidationError, CoordinatesDict, DEFAULT_PLACE,
     EcosystemBaseUpdateDict, EcosystemConfigDict, EcosystemConfigValidator,
     PrivateConfigDict, PrivateConfigValidator, RootClimateValidator,
-    RootEcosystemsConfigValidator, RootHardwareValidator, RootPlantsValidator,
-    SunTimesCacheData)
+    RootWeatherValidator, RootEcosystemsConfigValidator, RootHardwareValidator, 
+    RootPlantsValidator, SunTimesCacheData)
 from gaia.exceptions import EcosystemNotFound, UndefinedParameter
 from gaia.hardware import Hardware
 from gaia.hardware.multiplexers import Multiplexer
@@ -382,13 +382,16 @@ class EngineConfig(metaclass=SingletonMeta):
         # Get the data
         cfg = deepcopy(self.ecosystems_config_dict)
         # Format it
-        for uid in cfg:
-            cfg[uid]["hardware"] = validate_from_root_model(
-                cfg[uid]["hardware"], RootHardwareValidator, exclude_defaults=True)
-            cfg[uid]["environment"]["climate"] = validate_from_root_model(
-                cfg[uid]["environment"]["climate"], RootClimateValidator, exclude_defaults=True)
-            cfg[uid]["plants"] = validate_from_root_model(
-                cfg[uid]["plants"], RootPlantsValidator, exclude_defaults=True)
+        for uid, eco in cfg.items():
+            eco["hardware"] = validate_from_root_model(
+                eco["hardware"], RootHardwareValidator, exclude_defaults=True)
+            environment = eco["environment"]
+            environment["climate"] = validate_from_root_model(
+                environment["climate"], RootClimateValidator, exclude_defaults=True)
+            environment["weather"] = validate_from_root_model(
+                environment["weather"], RootWeatherValidator, exclude_defaults=True)
+            eco["plants"] = validate_from_root_model(
+                eco["plants"], RootPlantsValidator, exclude_defaults=True)
         # Dump the data
         config_path = self.get_file_path(ConfigType.ecosystems)
         await dump_yaml(cfg, config_path)
