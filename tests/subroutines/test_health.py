@@ -1,6 +1,7 @@
 import pytest
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem
 from gaia.hardware.abc import Measure
@@ -46,11 +47,11 @@ class TestHealthSubroutine:
         # Test start, routine, refresh and stop
         await health_subroutine.start()
 
-        assert health_subroutine.plants_health == gv.Empty()
+        assert health_subroutine.plants_health is EMPTY
 
         await health_subroutine.routine()
 
-        assert health_subroutine.plants_health != gv.Empty()
+        assert health_subroutine.plants_health is not EMPTY
         assert isinstance(health_subroutine.plants_health.records[0], gv.HealthRecord)
 
         await health_subroutine.refresh()

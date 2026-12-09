@@ -11,6 +11,7 @@ from anyio.to_thread import run_sync
 from apscheduler.triggers.cron import CronTrigger
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia.dependencies import check_dependencies
 from gaia.hardware import camera_models
@@ -48,7 +49,7 @@ class Health(SubroutineTemplate[Camera]):
         self._picture_size: tuple[int, int] = app_config.PICTURE_SIZE
         # Records
         self._sending_data_task: Task | None = None
-        self._plants_health: gv.HealthData | gv.Empty = gv.Empty()
+        self._plants_health: gv.HealthData | EMPTY = EMPTY
         # self._data_lock = Lock()
 
     """SubroutineTemplate methods"""
@@ -127,12 +128,12 @@ class Health(SubroutineTemplate[Camera]):
 
     """Routine specific methods"""
     @property
-    def plants_health(self) -> gv.HealthData | gv.Empty:
+    def plants_health(self) -> gv.HealthData | EMPTY:
         #async with self._data_lock:
         return self._plants_health
 
     @plants_health.setter
-    def plants_health(self, data: gv.HealthData | gv.Empty) -> None:
+    def plants_health(self, data: gv.HealthData | EMPTY) -> None:
         #async with self._data_lock:
         self._plants_health = data
 
@@ -215,7 +216,7 @@ class Health(SubroutineTemplate[Camera]):
     async def _analyse_images(
             self,
             images: dict[str, SerializableImage],
-    ) -> list[gv.HealthRecord] | gv.Empty:
+    ) -> list[gv.HealthRecord] | EMPTY:
         self.logger.debug(f"Starting analysis of {self._ecosystem.name} image(s).")
         rv: list[gv.HealthRecord] = []
         futures = [
@@ -242,11 +243,11 @@ class Health(SubroutineTemplate[Camera]):
                 "records": await self._analyse_images(images),
             })
         else:
-            self.plants_health = gv.Empty()
+            self.plants_health = EMPTY
 
     async def _log_data(self, db_model: type[SensorBuffer | SensorRecord]) -> None:
         async with self.ecosystem.engine.db.scoped_session() as session:
-            if gv.is_empty(self._plants_health):
+            if self._plants_health is EMPTY:
                 self.logger.info("No health data to log.")
                 return
             for record in self._plants_health.records:

@@ -5,6 +5,7 @@ import typing as t
 from typing import Mapping
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia.actuator_handler import HystericalPID
 from gaia.config.defaults import Direction, ClimateDirection
@@ -98,7 +99,7 @@ class Climate(SubroutineTemplate[Actuator]):
         assert self._pids is not None
         pids_expected: set[gv.ClimateParameter] = set(cd[0] for cd in expected)
         pids_mounted: set[gv.ClimateParameter] = set(self.pids)
-        # Activate PIDs that are needed before actuators handlers using them are 
+        # Activate PIDs that are needed before actuators handlers using them are
         #  mounted
         for climate_parameter in pids_expected - pids_mounted:
             self._add_pid(climate_parameter)
@@ -261,7 +262,7 @@ class Climate(SubroutineTemplate[Actuator]):
         sensors_subroutine: Sensors = self.ecosystem.get_subroutine("sensors")
         sensors_data = sensors_subroutine.sensors_data
 
-        if isinstance(sensors_data, gv.Empty):
+        if sensors_data is EMPTY:
             self.logger.debug(
                 f"No sensor data found, climate subroutine will try again "
                 f"{MISSES_BEFORE_STOP - self._sensor_miss} times before "
@@ -309,7 +310,7 @@ class Climate(SubroutineTemplate[Actuator]):
         pid.update_pid(current_value)
 
     def _reset_pids_on_mode_change(self) -> None:
-        # Reset the PIDs when they go from manual to automatic mode as the errors 
+        # Reset the PIDs when they go from manual to automatic mode as the errors
         #  they registered while overridden are meaningless
         for climate_direction, actuator_group in self._active_directions.items():
             actuator_handler = self.get_actuator_handler(actuator_group)

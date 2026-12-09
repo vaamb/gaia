@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import delete
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem, EngineConfig
 from gaia.config.models import PrivateConfigValidator
@@ -518,7 +519,7 @@ class TestSendEvent:
         await pictures_subroutine.start()
         await pictures_subroutine.routine()
 
-        assert not isinstance(pictures_subroutine.picture_arrays, gv.Empty)
+        assert pictures_subroutine.picture_arrays is not EMPTY
 
         await events_handler.send_picture_arrays()
 
