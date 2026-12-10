@@ -5,7 +5,7 @@ import logging
 from math import pi, sin
 import random
 import sys
-from typing import cast, Collection, NamedTuple, TYPE_CHECKING
+from typing import cast, Collection, Literal, NamedTuple, TYPE_CHECKING
 from weakref import WeakValueDictionary
 
 import pydantic
@@ -36,6 +36,14 @@ else:
 
 if TYPE_CHECKING:
     from gaia.config.engine_config import EngineConfig
+
+
+ClimateGroupKeys = Literal["linked_actuator_group_decrease", "linked_actuator_group_increase"]
+
+
+class ActuatorCouple(NamedTuple):
+    increase: str | None
+    decrease: str | None
 
 
 class ConfigIssues(NamedTuple):
@@ -167,10 +175,6 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
           `validate_hardware_dict()`, so its address is expanded to its
           normalized form: 'BOARD_7' becomes 'GPIO_4', a 'default' I2C address
           becomes the address of the model ...
-        - A climate parameter without linked actuators gets the default ones,
-          so they can be seen, changed or disabled from the config file.
-        - A weather parameter without linked actuator gets the default one,
-          if it has one.
 
         This step will also report unsupported models and invalid address.
 
@@ -193,16 +197,6 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 errors.append(f"hardware '{hardware_dict['name']}': {e}")
             else:
                 ecosystem_cfg["hardware"][hardware_uid] = gv.to_anonymous(validated, "uid")
-        # Normalize climate dicts
-        for parameter, climate_cfg in ecosystem_cfg["environment"]["climate"].items():
-            if climate_cfg.get("linked_actuators") is None:
-                climate_cfg["linked_actuators"] = \
-                    cls.get_default_climate_linked_actuator(parameter)
-        # Normalize weather dicts
-        for parameter, weather_cfg in ecosystem_cfg["environment"]["weather"].items():
-            if weather_cfg.get("linked_actuator") is None:
-                weather_cfg["linked_actuator"] = \
-                    cls.get_default_weather_linked_actuator(parameter)
         if errors:
             raise ConfigValidationError(*errors)
         return ecosystem_cfg
@@ -894,7 +888,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         parameter = parameter_adapter.validate_python(parameter)
         try:
-            data = self.climate[parameter]
+            data: gv.AnonymousClimateConfigDict = self.climate[parameter].copy()
         except KeyError:
             raise UndefinedParameter(
                 f"No climate parameter {parameter} was found for ecosystem "
@@ -902,6 +896,10 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"{closest_parameter_hint(parameter, self.climate.keys())}"
             )
         else:
+            # Inject default actuator groups instead of `gv.DEFAULT`
+            actuator_groups = self._compute_climate_actuator_groups(parameter, data)
+            data["linked_actuator_group_decrease"] = actuator_groups.decrease
+            data["linked_actuator_group_increase"] = actuator_groups.increase
             return gv.ClimateConfig(parameter=parameter, **data)
 
     def set_climate_parameter(
@@ -929,9 +927,6 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"Invalid climate parameters provided. "
                 f"ERROR msg(s): `{format_pydantic_error(e)}`."
             )
-        if validated_value["linked_actuators"] is None:
-            validated_value["linked_actuators"] = \
-                self.get_default_climate_linked_actuator(parameter)
         # Make sure the ecosystem can measure the new climate parameter
         try:
             self.check_climate_has_sensor(parameter, validated_value, self.hardware_dict)
@@ -949,7 +944,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         #  the parameter's linked groups can gain a conflict
         new_climate = {**self.climate, parameter: validated_value}
         linked_groups = {
-            group for group in validated_value["linked_actuators"].values()
+            group
+            for group in self._compute_climate_actuator_groups(parameter, validated_value)
             if group is not None
         }
         errors: list[str] = []
@@ -1081,13 +1077,9 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                                        group, or if no hardware belongs to its
                                        actuator groups.
         """
-        linked_actuators = climate_cfg.get("linked_actuators")
-        if linked_actuators is None:
-            # The climate config has not been normalized (yet)
-            linked_actuators = cls.get_default_climate_linked_actuator(parameter)
         linked_groups = [
             group
-            for group in (linked_actuators["increase"], linked_actuators["decrease"])
+            for group in cls._compute_climate_actuator_groups(parameter, climate_cfg)
             if group is not None
         ]
         if not linked_groups:
@@ -1147,7 +1139,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         parameter = parameter_adapter.validate_python(parameter)
         try:
-            data = self.weather[parameter]
+            data: gv.AnonymousWeatherConfigDict = self.weather[parameter].copy()
         except KeyError:
             raise UndefinedParameter(
                 f"No weather parameter {parameter} was found for ecosystem "
@@ -1155,6 +1147,9 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"{closest_parameter_hint(parameter, self.weather.keys())}"
             )
         else:
+            # Inject default actuator groups instead of `gv.DEFAULT`
+            actuator_group = self._compute_weather_actuator_group(parameter, data)
+            data["linked_actuator_group"] = actuator_group
             return gv.WeatherConfig(parameter=parameter, **data)
 
     def set_weather_parameter(
@@ -1179,9 +1174,6 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"Invalid weather config provided. "
                 f"ERROR msg(s): `{format_pydantic_error(e)}`."
             )
-        if validated_value["linked_actuator"] is None:
-            validated_value["linked_actuator"] = \
-                self.get_default_weather_linked_actuator(parameter)
         # Two weather events sharing an actuator group must not overlap
         try:
             self.check_weather_actuator_conflict(parameter, validated_value, self.weather)
@@ -1247,7 +1239,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
     @staticmethod
     def get_default_climate_linked_actuator(
             parameter: gv.ClimateParameter,
-    ) -> gv.ActuatorCoupleDict:
+    ) -> dict[Direction, str | None]:
         """Get the default actuator groups linked to a climate parameter.
 
         :param parameter: The climate parameter name.
@@ -1258,6 +1250,23 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             "increase": defaults.climate_to_group_mapping.get((parameter, "increase")),
             "decrease": defaults.climate_to_group_mapping.get((parameter, "decrease")),
         }
+
+    @staticmethod
+    def _compute_climate_actuator_groups(
+            parameter: gv.ClimateParameter,
+            climate_cfg: gv.AnonymousClimateConfigDict,
+    ) -> ActuatorCouple:
+        directions: tuple[Direction, Direction] = ("decrease", "increase")
+        default_actuators = EcosystemConfig.get_default_climate_linked_actuator(parameter)
+        rv: dict[Direction, str | None] = {}
+        for direction in directions:
+            key: ClimateGroupKeys = f"linked_actuator_group_{direction}"  # ty: ignore[invalid-assignment]
+            actuator_group = climate_cfg[key]
+            if actuator_group is gv.DEFAULT:
+                actuator_group = default_actuators.get(direction)
+            assert not isinstance(actuator_group, gv.DefaultValue)
+            rv[direction] = actuator_group
+        return ActuatorCouple(**rv)
 
     @classmethod
     def _compute_climate_direction_to_group(
@@ -1276,12 +1285,9 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         directions: tuple[Direction, Direction] = ("increase", "decrease")
         rv: dict[ClimateDirection, str] = {}
         for parameter, climate_cfg in climate.items():
-            linked_actuators = climate_cfg.get("linked_actuators")
-            if linked_actuators is None:
-                # The climate config has not been normalized (yet)
-                linked_actuators = cls.get_default_climate_linked_actuator(parameter)
+            actuator_groups = cls._compute_climate_actuator_groups(parameter, climate_cfg)
             for direction in directions:
-                actuator_group = linked_actuators[direction]
+                actuator_group = getattr(actuator_groups, direction)
                 if actuator_group is not None:
                     rv[(parameter, direction)] = actuator_group
         # Light can be used without a customized climate config and so needs a
@@ -1419,6 +1425,18 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         return defaults.weather_to_group_mapping.get(parameter)
 
+    @classmethod
+    def _compute_weather_actuator_group(
+            cls,
+            parameter: gv.WeatherParameter,
+            weather_cfg: gv.AnonymousWeatherConfigDict,
+    ) -> str | None:
+        actuator_group = weather_cfg["linked_actuator_group"]
+        if actuator_group is gv.DEFAULT:
+            actuator_group = cls.get_default_weather_linked_actuator(parameter)
+        assert not isinstance(actuator_group, gv.DefaultValue)
+        return actuator_group
+
     @property
     def weather_direction_to_group(self) -> dict[gv.WeatherParameter, str]:
         """Actuator group of all weather parameters.
@@ -1428,10 +1446,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         rv: dict[gv.WeatherParameter, str] = {}
         for parameter, weather_cfg in self.weather.items():
-            actuator_group = weather_cfg.get("linked_actuator")
-            if actuator_group is None:
-                # The weather config has not been normalized (yet)
-                actuator_group = self.get_default_weather_linked_actuator(parameter)
+            actuator_group = self._compute_weather_actuator_group(parameter, weather_cfg)
             if actuator_group is not None:
                 rv[parameter] = actuator_group
         return rv
@@ -1457,19 +1472,14 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         :raises ConfigValidationError: If another weather parameter uses the
                                        same actuator group.
         """
-        actuator_group = weather_cfg.get("linked_actuator")
-        if actuator_group is None:
-            # The weather config has not been normalized (yet)
-            actuator_group = cls.get_default_weather_linked_actuator(parameter)
+        actuator_group = cls._compute_weather_actuator_group(parameter, weather_cfg)
         if actuator_group is None:
             return
         others: list[str] = []
         for other_parameter, other_cfg in weather.items():
             if other_parameter == parameter:
                 continue
-            other_group = other_cfg.get("linked_actuator")
-            if other_group is None:
-                other_group = cls.get_default_weather_linked_actuator(other_parameter)
+            other_group = cls._compute_weather_actuator_group(other_parameter, other_cfg)
             if other_group == actuator_group:
                 others.append(f"'{other_parameter}'")
         if others:
@@ -1681,7 +1691,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         # Replace uid with a special uid for validation so it doesn't conflict
         # with existing hardware
         hardware_dict["uid"] = "__validation__"
-        hardware_dict.update(updating_values)
+        hardware_dict.update(updating_values)  # ty: ignore[invalid-argument-type]
         hardware_dict = self.validate_hardware_dict(hardware_dict)
         # Don't check address if not trying to update it. To do so, do not pass any address
         # against which to check
@@ -1800,9 +1810,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 f"No plant with uid '{uid}' found in the plant config."
             )
         anonymous_plant_dict = self.plants_dict[uid].copy()
-        plant_dict: gv.PlantConfigDict = \
-            gv.to_identified(anonymous_plant_dict, {"uid": uid})
-        plant_dict.update(updating_values)
+        plant_dict: gv.PlantConfigDict = gv.to_identified(anonymous_plant_dict, {"uid": uid})
+        plant_dict.update(updating_values)  # ty: ignore[invalid-argument-type]
         try:
             plant_dict = gv.PlantConfig(**plant_dict).model_dump()
         except pydantic.ValidationError as e:

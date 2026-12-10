@@ -34,8 +34,12 @@ class TestLightSubroutine:
         # The subroutine cannot run without an actuator group: the config
         #  keeps the default one when the lights are unlinked
         ecosystem.config.set_climate_parameter(
-            "light", day=250_000, night=0, hysteresis=10_000,
-            linked_actuators={"increase": None, "decrease": None},
+            "light",
+            day=250_000,
+            night=0,
+            hysteresis=10_000,
+            linked_actuator_group_decrease=None,
+            linked_actuator_group_increase=None,
         )
 
         assert light_subroutine.hardware.keys() == {test_data.light_uid}

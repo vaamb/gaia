@@ -28,7 +28,7 @@ from gaia.config.models import (
     ConfigType, ConfigValidationError, CoordinatesDict, DEFAULT_PLACE,
     EcosystemBaseUpdateDict, EcosystemConfigDict, EcosystemConfigValidator,
     PrivateConfigDict, PrivateConfigValidator, RootClimateValidator,
-    RootWeatherValidator, RootEcosystemsConfigValidator, RootHardwareValidator, 
+    RootWeatherValidator, RootEcosystemsConfigValidator, RootHardwareValidator,
     RootPlantsValidator, SunTimesCacheData)
 from gaia.exceptions import EcosystemNotFound, UndefinedParameter
 from gaia.hardware import Hardware

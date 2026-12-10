@@ -226,7 +226,8 @@ temperature_cfg: gv.AnonymousClimateConfigDict = {
     "night": 21.0,
     "hysteresis": 2.0,
     "alarm": None,
-    "linked_actuators": None,
+    "linked_actuator_group_decrease": gv.DEFAULT,
+    "linked_actuator_group_increase": gv.DEFAULT,
     "linked_measure": None,
 }
 
@@ -236,10 +237,8 @@ humidity_cfg: gv.AnonymousClimateConfigDict = {
     "night": 40.0,
     "hysteresis": 5.0,
     "alarm": None,
-    "linked_actuators": {
-        "increase": "fogger",
-        "decrease": "dehumidifier",
-    },
+    "linked_actuator_group_decrease": "dehumidifier",
+    "linked_actuator_group_increase": "fogger",
     "linked_measure": "absolute_humidity",
 }
 
@@ -249,7 +248,8 @@ wind_cfg: gv.AnonymousClimateConfigDict = {
     "night": 15.0,
     "hysteresis": 2.0,
     "alarm": None,
-    "linked_actuators": None,
+    "linked_actuator_group_decrease": gv.DEFAULT,
+    "linked_actuator_group_increase": gv.DEFAULT,
     "linked_measure": None,
 }
 
@@ -265,7 +265,7 @@ rain_cfg: gv.AnonymousWeatherConfigDict = {
     "pattern": "0 * * * *",
     "duration": 30,
     "level": 100.0,
-    "linked_actuator": "rainer",
+    "linked_actuator_group": "rainer",
 }
 
 

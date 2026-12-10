@@ -338,7 +338,8 @@ class TestClimateSubroutine:
             "temperature",
             **{
                 **test_data.temperature_cfg,
-                "linked_actuators": {"increase": "warmer", "decrease": None},
+                "linked_actuator_group_decrease": None,
+                "linked_actuator_group_increase": "warmer",
             },
         )
         await ecosystem.refresh()
