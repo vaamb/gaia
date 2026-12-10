@@ -62,33 +62,30 @@ class _EcosystemPayloads:
 
     @property
     def climate(self) -> list[gv.ClimateConfig]:
-        # Valid ignore: implicit conversion from dict to model by pydantic
         return [
-            gv.ClimateConfig(parameter=key, **value)
-            for key, value in self.config.climate.items()
+            self.config.get_climate_config(parameter)
+            for parameter in self.config.climate
         ]
 
     @property
     def weather(self) -> list[gv.WeatherConfig]:
         return [
-            gv.WeatherConfig(parameter=key, **value)
-            for key, value in self.config.weather.items()
+            self.config.get_weather_config(parameter)
+            for parameter in self.config.weather
         ]
 
     @property
     def hardware(self) -> list[gv.HardwareConfig]:
-        hardware_dict = self.config.hardware_dict
-        # Valid ignore: implicit conversion from dict to model by pydantic
         return [
-            gv.HardwareConfig(uid=key, **value)
-            for key, value in hardware_dict.items()
+            self.config.get_hardware_config(uid)
+            for uid in self.config.hardware_dict
         ]
 
     @property
     def plants(self) -> list[gv.PlantConfig]:
         return [
-            gv.PlantConfig(uid=key, **value)
-            for key, value in self.config.plants_dict.items()
+            self.config.get_plant_config(uid)
+            for uid in self.config.plants_dict
         ]
 
     @property
