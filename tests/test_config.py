@@ -58,6 +58,66 @@ class TestEngineConfig:
         assert engine_config.ecosystems_config == ecosystems_cfg
         assert engine_config.private_config == private_config
 
+    @pytest.mark.asyncio
+    async def test_save_default_actuator_groups(
+            self,
+            engine_config: EngineConfig,
+            ecosystem_config: EcosystemConfig,
+    ):
+        ecosystem_config.climate["wind"]["linked_actuator_group_increase"] = None
+        ecosystem_config.weather["rain"]["linked_actuator_group"] = gv.DEFAULT
+        await engine_config.save(ConfigType.ecosystems)
+
+        # `gv.DEFAULT` is left out of the file, while `None` (no actuator) is
+        #  written, so the two can't be confused once read back
+        with open(engine_config.get_file_path(ConfigType.ecosystems)) as file:
+            raw = get_yaml().load(file)
+        environment = raw[test_data.ecosystem_uid]["environment"]
+        wind = environment["climate"]["wind"]
+        assert "linked_actuator_group_decrease" not in wind
+        assert wind["linked_actuator_group_increase"] is None
+        assert "linked_actuator_group" not in environment["weather"]["rain"]
+
+        await engine_config.load(ConfigType.ecosystems)
+        environment = engine_config.ecosystems_config_dict[test_data.ecosystem_uid]["environment"]
+        wind = environment["climate"]["wind"]
+        assert wind["linked_actuator_group_decrease"] is gv.DEFAULT
+        assert wind["linked_actuator_group_increase"] is None
+        assert environment["weather"]["rain"]["linked_actuator_group"] is gv.DEFAULT
+
+    @pytest.mark.asyncio
+    async def test_load_legacy_actuator_groups(self, engine_config: EngineConfig):
+        ecosystem_info = deepcopy(test_data.get_ecosystem_info())
+        environment = ecosystem_info[test_data.ecosystem_uid]["environment"]
+        # Climate used a `linked_actuators` couple ...
+        temperature = environment["climate"]["temperature"]
+        del temperature["linked_actuator_group_decrease"]
+        del temperature["linked_actuator_group_increase"]
+        temperature["linked_actuators"] = {"increase": "heater", "decrease": None}
+        # ... and weather a `linked_actuator`, where `None` meant "the default group"
+        environment["weather"]["rain"]["linked_actuator"] = None
+        del environment["weather"]["rain"]["linked_actuator_group"]
+        # A `gv.DEFAULT` left in a dict dumped as is is written as a token
+        assert environment["climate"]["wind"]["linked_actuator_group_increase"] is gv.DEFAULT
+        with open(engine_config.get_file_path(ConfigType.ecosystems), "w") as file:
+            get_yaml().dump(ecosystem_info, file)
+        with open(engine_config.get_file_path(ConfigType.ecosystems)) as file:
+            assert "linked_actuator_group_increase: <DEFAULT>" in file.read()
+
+        await engine_config.load(ConfigType.ecosystems)
+
+        # Legacy keys are flattened ...
+        environment = engine_config.ecosystems_config_dict[test_data.ecosystem_uid]["environment"]
+        temperature = environment["climate"]["temperature"]
+        assert "linked_actuators" not in temperature
+        assert temperature["linked_actuator_group_decrease"] is None
+        assert temperature["linked_actuator_group_increase"] == "heater"
+        rain = environment["weather"]["rain"]
+        assert "linked_actuator" not in rain
+        assert rain["linked_actuator_group"] is gv.DEFAULT
+        # ... and the token is read back as `gv.DEFAULT`
+        assert environment["climate"]["wind"]["linked_actuator_group_increase"] is gv.DEFAULT
+
     def test_refresh_suntimes(
             self,
             engine_config: EngineConfig,
