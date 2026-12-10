@@ -44,6 +44,11 @@ def _get_yaml() -> ruamel.yaml.YAML:
     ruamel.yaml.add_representer(gv.Coordinates, _repr_coordinates, yaml.representer)
     ruamel.yaml.add_representer(gv.DefaultValue, _repr_default, yaml.representer)
     ruamel.yaml.add_multi_representer(Enum, _repr_enum, yaml.representer)
+    # `gv.DEFAULT` is a singleton: write it as a plain token each time rather
+    #  than as an anchor and aliases
+    ignore_aliases = yaml.representer.ignore_aliases
+    yaml.representer.ignore_aliases = (
+        lambda data: data is gv.DEFAULT or ignore_aliases(data))
     yaml.Constructor = SafeConstructor
 
     return yaml
