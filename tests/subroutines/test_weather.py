@@ -128,7 +128,7 @@ class TestWeatherSubroutine:
 
         # Link "rain" to another group. Refreshing should deactivate "rainer" and
         #  activate "fogger" instead
-        ecosystem.config.update_weather_parameter("rain", linked_actuator="fogger")
+        ecosystem.config.update_weather_parameter("rain", linked_actuator_group="fogger")
         await weather_subroutine.refresh()
 
         assert weather_subroutine._active_parameters == {"rain": "fogger"}
@@ -150,9 +150,9 @@ class TestWeatherSubroutine:
             ecosystem: Ecosystem,
             weather_subroutine: Weather,
     ):
-        # Without a linked actuator, the default actuator group ("rainer"), not
+        # With a `DEFAULT` linked actuator, the default actuator group ("rainer"), not
         #  the name of the weather parameter ("rain"), should be used
-        ecosystem.config.update_weather_parameter("rain", linked_actuator=None)
+        ecosystem.config.update_weather_parameter("rain", linked_actuator_group=gv.DEFAULT)
 
         assert weather_subroutine.compute_expected_actuators() == {"rain": "rainer"}
         assert weather_subroutine.get_actuator_group_for_parameter("rain") == "rainer"

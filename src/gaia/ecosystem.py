@@ -7,6 +7,7 @@ import typing
 from typing import Literal, Mapping, overload, Self
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia.actuator_handler import ActuatorHandler, ActuatorHub
 from gaia.config import EcosystemConfig
@@ -95,7 +96,7 @@ class _EcosystemPayloads:
     actuators_data = actuators_record
 
     @property
-    def sensors_data(self) -> gv.SensorsData | gv.Empty:
+    def sensors_data(self) -> gv.SensorsData | EMPTY:
         return self.ecosystem.sensors_data
 
 
@@ -778,11 +779,11 @@ class Ecosystem:
 
     # Sensors
     @property
-    def sensors_data(self) -> gv.SensorsData | gv.Empty:
+    def sensors_data(self) -> gv.SensorsData | EMPTY:
         if self.get_subroutine_status("sensors"):
             sensors_subroutine: Sensors = self.get_subroutine("sensors")
             return sensors_subroutine.sensors_data
-        return gv.Empty()
+        return EMPTY
 
     # Light
     async def _send_nycthemeral_info(self) -> None:
@@ -814,11 +815,11 @@ class Ecosystem:
 
     # Health
     @property
-    def plants_health(self) -> gv.HealthData | gv.Empty:
+    def plants_health(self) -> gv.HealthData | EMPTY:
         if self.get_subroutine_status("health"):
             health_subroutine: Health = self.get_subroutine("health")
             return health_subroutine.plants_health
-        return gv.Empty()
+        return EMPTY
 
     health_data = plants_health
 
@@ -832,10 +833,10 @@ class Ecosystem:
 
     # Picture
     @property
-    def picture_arrays(self) -> list[SerializableImage] | gv.Empty:
+    def picture_arrays(self) -> list[SerializableImage] | EMPTY:
         if self.get_subroutine_status("pictures"):
             picture_subroutine: Pictures = self.get_subroutine("pictures")
             arrays = picture_subroutine.picture_arrays
             if arrays:
                 return arrays
-        return gv.Empty()
+        return EMPTY

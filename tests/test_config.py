@@ -58,6 +58,66 @@ class TestEngineConfig:
         assert engine_config.ecosystems_config == ecosystems_cfg
         assert engine_config.private_config == private_config
 
+    @pytest.mark.asyncio
+    async def test_save_default_actuator_groups(
+            self,
+            engine_config: EngineConfig,
+            ecosystem_config: EcosystemConfig,
+    ):
+        ecosystem_config.climate["wind"]["linked_actuator_group_increase"] = None
+        ecosystem_config.weather["rain"]["linked_actuator_group"] = gv.DEFAULT
+        await engine_config.save(ConfigType.ecosystems)
+
+        # `gv.DEFAULT` is left out of the file, while `None` (no actuator) is
+        #  written, so the two can't be confused once read back
+        with open(engine_config.get_file_path(ConfigType.ecosystems)) as file:
+            raw = get_yaml().load(file)
+        environment = raw[test_data.ecosystem_uid]["environment"]
+        wind = environment["climate"]["wind"]
+        assert "linked_actuator_group_decrease" not in wind
+        assert wind["linked_actuator_group_increase"] is None
+        assert "linked_actuator_group" not in environment["weather"]["rain"]
+
+        await engine_config.load(ConfigType.ecosystems)
+        environment = engine_config.ecosystems_config_dict[test_data.ecosystem_uid]["environment"]
+        wind = environment["climate"]["wind"]
+        assert wind["linked_actuator_group_decrease"] is gv.DEFAULT
+        assert wind["linked_actuator_group_increase"] is None
+        assert environment["weather"]["rain"]["linked_actuator_group"] is gv.DEFAULT
+
+    @pytest.mark.asyncio
+    async def test_load_legacy_actuator_groups(self, engine_config: EngineConfig):
+        ecosystem_info = deepcopy(test_data.get_ecosystem_info())
+        environment = ecosystem_info[test_data.ecosystem_uid]["environment"]
+        # Climate used a `linked_actuators` couple ...
+        temperature = environment["climate"]["temperature"]
+        del temperature["linked_actuator_group_decrease"]
+        del temperature["linked_actuator_group_increase"]
+        temperature["linked_actuators"] = {"increase": "heater", "decrease": None}
+        # ... and weather a `linked_actuator`, where `None` meant "the default group"
+        environment["weather"]["rain"]["linked_actuator"] = None
+        del environment["weather"]["rain"]["linked_actuator_group"]
+        # A `gv.DEFAULT` left in a dict dumped as is is written as a token
+        assert environment["climate"]["wind"]["linked_actuator_group_increase"] is gv.DEFAULT
+        with open(engine_config.get_file_path(ConfigType.ecosystems), "w") as file:
+            get_yaml().dump(ecosystem_info, file)
+        with open(engine_config.get_file_path(ConfigType.ecosystems)) as file:
+            assert "linked_actuator_group_increase: <DEFAULT>" in file.read()
+
+        await engine_config.load(ConfigType.ecosystems)
+
+        # Legacy keys are flattened ...
+        environment = engine_config.ecosystems_config_dict[test_data.ecosystem_uid]["environment"]
+        temperature = environment["climate"]["temperature"]
+        assert "linked_actuators" not in temperature
+        assert temperature["linked_actuator_group_decrease"] is None
+        assert temperature["linked_actuator_group_increase"] == "heater"
+        rain = environment["weather"]["rain"]
+        assert "linked_actuator" not in rain
+        assert rain["linked_actuator_group"] is gv.DEFAULT
+        # ... and the token is read back as `gv.DEFAULT`
+        assert environment["climate"]["wind"]["linked_actuator_group_increase"] is gv.DEFAULT
+
     def test_refresh_suntimes(
             self,
             engine_config: EngineConfig,
@@ -547,7 +607,10 @@ class TestEcosystemConfigActuators:
         # A direction set to `None` has no actuator, it doesn't fall back to the
         #  default one
         ecosystem_config.update_climate_parameter(
-            "temperature", linked_actuators={"increase": "heater", "decrease": None})
+            "temperature",
+            linked_actuator_group_decrease=None,
+            linked_actuator_group_increase="heater",
+        )
 
         actuators_mapping = ecosystem_config.climate_direction_to_group
         assert actuators_mapping[("temperature", "increase")] == "heater"
@@ -563,7 +626,10 @@ class TestEcosystemConfigActuators:
         assert "heater" not in ecosystem_config.climate_direction_to_group.values()
         # ... so its default groups are free to serve another parameter ...
         ecosystem_config.update_climate_parameter(
-            "humidity", linked_actuators={"increase": "fogger", "decrease": "cooler"})
+            "humidity",
+            linked_actuator_group_decrease="cooler",
+            linked_actuator_group_increase="fogger",
+        )
         assert ecosystem_config.climate_direction_to_group[("humidity", "decrease")] == \
                "cooler"
         assert "cooler" in ecosystem_config.climate_direction_to_group.values()
@@ -581,7 +647,7 @@ class TestEcosystemConfigActuators:
         check("temperature", temperature_cfg, climate)
 
         # A group serving another role is refused, and that role is named
-        temperature_cfg["linked_actuators"] = {"increase": "fogger", "decrease": "cooler"}
+        temperature_cfg["linked_actuator_group_increase"] = "fogger"
         with pytest.raises(
                 ConfigValidationError,
                 match=r"'temperature' \(increase\) cannot be linked to actuator group "
@@ -590,14 +656,15 @@ class TestEcosystemConfigActuators:
             check("temperature", temperature_cfg, climate)
 
         # Both directions of a parameter can't share a group, reported once
-        temperature_cfg["linked_actuators"] = {"increase": "heater", "decrease": "heater"}
+        temperature_cfg["linked_actuator_group_decrease"] = "heater"
+        temperature_cfg["linked_actuator_group_increase"] = "heater"
         with pytest.raises(ConfigValidationError) as exc_info:
             check("temperature", temperature_cfg, climate)
         assert str(exc_info.value).count("cannot be linked") == 1
         assert "already serves 'temperature' (decrease)" in str(exc_info.value)
 
         # `light` always has a group, even when it is not configured ...
-        temperature_cfg["linked_actuators"] = {"increase": "light", "decrease": None}
+        temperature_cfg["linked_actuator_group_increase"] = "light"
         with pytest.raises(ConfigValidationError, match=r"already serves 'light' \(increase\)"):
             check("temperature", temperature_cfg, climate)
 
@@ -605,7 +672,8 @@ class TestEcosystemConfigActuators:
         assert "light" not in climate
         light_cfg: gv.AnonymousClimateConfigDict = {
             **test_data.temperature_cfg,
-            "linked_actuators": {"increase": "light", "decrease": None},
+            "linked_actuator_group_decrease": None,
+            "linked_actuator_group_increase": "light",
         }
         check("light", light_cfg, climate)
 
@@ -635,13 +703,19 @@ class TestEcosystemConfigActuators:
         # Conflict through the actuator group ...
         with pytest.raises(ConfigValidationError, match=r"already serves 'humidity'"):
             ecosystem_config.update_climate_parameter(
-                "temperature", linked_actuators={"increase": "fogger", "decrease": "cooler"})
+                "temperature",
+                linked_actuator_group_decrease="cooler",
+                linked_actuator_group_increase="fogger",
+            )
 
         # ... or through another group of the same hardware: 'VirtualHumidifier'
         #  is both a 'fogger' and a 'rainer'
         with pytest.raises(ConfigValidationError, match=r"Hardware 'VirtualHumidifier'"):
             ecosystem_config.update_climate_parameter(
-                "temperature", linked_actuators={"increase": "heater", "decrease": "rainer"})
+                "temperature",
+                linked_actuator_group_decrease="rainer",
+                linked_actuator_group_increase="heater",
+            )
 
         # A refused parameter is not stored
         assert ecosystem_config.climate == climate_before
@@ -651,7 +725,10 @@ class TestEcosystemConfigActuators:
         ecosystem_config.hardware_dict[test_data.humidifier_uid]["groups"] = \
             ["fogger", "dehumidifier"]
         ecosystem_config.update_climate_parameter(
-            "temperature", linked_actuators={"increase": "heater", "decrease": "cooler"})
+            "temperature",
+            linked_actuator_group_decrease="cooler",
+            linked_actuator_group_increase="heater",
+        )
 
     def test_hardware_climate_role(self, ecosystem_config: EcosystemConfig):
         hardware_before = deepcopy(ecosystem_config.hardware_dict)
@@ -687,15 +764,21 @@ class TestEcosystemConfigActuators:
 @with_hardware(hardware_dict)  # Climate parameters need a sensor measuring them
 class TestEcosystemConfigClimate:
     def test_get_climate_parameter(self, ecosystem_config: EcosystemConfig):
-        result = ecosystem_config.get_climate_config("temperature")
-        temperature_cfg = test_data.temperature_cfg.copy()
-        # Default actuator groups are injected when validating the config
-        temperature_cfg["linked_actuators"] = gv.ActuatorCouple(increase="heater", decrease="cooler")
-        assert result == gv.ClimateConfig(parameter="temperature", **temperature_cfg)
+        # A full config dict is directly wrapped by `gv.ClimateConfig`
+        cfg = ecosystem_config.get_climate_config("humidity")
+        assert cfg == gv.ClimateConfig(parameter="humidity", **test_data.humidity_cfg)
 
-    def test_get_climate_parameter_not_found(self, ecosystem_config: EcosystemConfig):
+        # Asking the config of an unknown parameter raises
         with pytest.raises(UndefinedParameter):
             ecosystem_config.get_climate_config("light")
+
+        # Config "linked_actuator_group_{increase,decrease}" set to `gv.DEFAULT`
+        # inject a default one if available ...
+        cfg = ecosystem_config.get_climate_config("wind")
+        assert cfg.linked_actuator_group_increase == "fan"
+
+        # ... or `None` if no default is available
+        assert cfg.linked_actuator_group_decrease is None
 
     def test_set_climate_parameter(self, ecosystem_config: EcosystemConfig):
         with pytest.raises(ValueError):
@@ -708,20 +791,25 @@ class TestEcosystemConfigClimate:
         }
         ecosystem_config.set_climate_parameter("light", **param_cfg)
 
-        # The default linked actuators are injected when none are given
+        # The default linked actuators are injected when `gv.DEFAULT` is given
         result = ecosystem_config.get_climate_config("light")
         assert result == gv.ClimateConfig(
             parameter="light",
-            linked_actuators={"increase": "light", "decrease": None},
+            linked_actuator_group_decrease=None,
+            linked_actuator_group_increase="light",
             **param_cfg,
         )
 
         # Explicit linked actuators are kept as is, `None` directions included
-        linked_actuators = {"increase": "led", "decrease": None}
         ecosystem_config.set_climate_parameter(
-            "light", linked_actuators=linked_actuators, **param_cfg)
+            "light",
+            linked_actuator_group_decrease=None,
+            linked_actuator_group_increase="led",
+            **param_cfg,
+        )
         result = ecosystem_config.get_climate_config("light")
-        assert result.linked_actuators.model_dump() == linked_actuators
+        assert result.linked_actuator_group_decrease is None
+        assert result.linked_actuator_group_increase == "led"
 
     def test_check_climate_parameter(self, ecosystem_config: EcosystemConfig):
         hardware_cfg = ecosystem_config.hardware_dict
@@ -781,10 +869,16 @@ class TestEcosystemConfigClimate:
             check("ph", climate_cfg, hardware_cfg)
 
         # A typo in a group name gets a hint
-        linked_actuators: gv.ActuatorCoupleDict = {"increase": "foger", "decrease": None}
         with pytest.raises(ConfigValidationError, match=r"Did you mean 'fogger'\?"):
-            check("humidity", {**climate_cfg, "linked_actuators": linked_actuators},
-                  hardware_cfg)
+            check(
+                "humidity",
+                {
+                    **climate_cfg,
+                    "linked_actuator_group_decrease": None,
+                    "linked_actuator_group_increase": "foger",
+                },
+                hardware_cfg,
+            )
 
     def test_set_climate_parameter_unusable(
             self,
@@ -834,12 +928,24 @@ class TestEcosystemConfigClimate:
 
 class TestEcosystemConfigWeather:
     def test_get_weather_parameter(self, ecosystem_config: EcosystemConfig):
-        result = ecosystem_config.get_weather_config("rain")
-        assert result == gv.WeatherConfig(parameter="rain", **test_data.rain_cfg)
+        # A full config dict is directly wrapped by `gv.WeatherConfig`
+        cfg = ecosystem_config.get_weather_config("rain")
+        assert cfg == gv.WeatherConfig(parameter="rain", **test_data.rain_cfg)
 
-    def test_get_weather_parameter_not_found(self, ecosystem_config: EcosystemConfig):
+        # Asking the config of an unknown parameter raises
         with pytest.raises(UndefinedParameter):
             ecosystem_config.get_weather_config("fog")
+
+        # Config "linked_actuator_group" set to `gv.DEFAULT` inject a default one
+        # if available ...
+        ecosystem_config.weather["rain"]["linked_actuator_group"] = gv.DEFAULT
+        cfg = ecosystem_config.get_weather_config("rain")
+        assert cfg.linked_actuator_group == "rainer"
+
+        # ... or `None` if no default is available
+        ecosystem_config.weather["unknown"] = ecosystem_config.weather["rain"]
+        cfg = ecosystem_config.get_weather_config("unknown")
+        assert cfg.linked_actuator_group is None
 
     def test_set_weather_parameter(self, ecosystem_config: EcosystemConfig):
         with pytest.raises(ValueError):
@@ -849,7 +955,7 @@ class TestEcosystemConfigWeather:
             "pattern": "0 6 * * *",
             "duration": 60,
             "level": 50.0,
-            "linked_actuator": "fogger",
+            "linked_actuator_group": "fogger",
         }
         ecosystem_config.set_weather_parameter("fog", **param_cfg)
 
@@ -862,20 +968,17 @@ class TestEcosystemConfigWeather:
     ):
         param_cfg = {"pattern": "0 6 * * *", "duration": 60, "level": 50.0}
 
-        # Without a linked actuator, the default one is written in the config ...
+        # Without a linked actuator, `gv.DEFAULT` is used in the config ...
         ecosystem_config.set_weather_parameter("fog", **param_cfg)
-        assert ecosystem_config.weather["fog"]["linked_actuator"] == "fogger"
-
-        ecosystem_config.set_weather_parameter("wind_gust", linked_actuator=None, **param_cfg)
-        assert ecosystem_config.weather["wind_gust"]["linked_actuator"] == "fan"
+        assert ecosystem_config.weather["fog"]["linked_actuator_group"] == gv.DEFAULT
 
         # ... a given one is kept ...
-        ecosystem_config.update_weather_parameter("fog", linked_actuator="mister")
-        assert ecosystem_config.weather["fog"]["linked_actuator"] == "mister"
+        ecosystem_config.update_weather_parameter("fog", linked_actuator_group="mister")
+        assert ecosystem_config.weather["fog"]["linked_actuator_group"] == "mister"
 
-        # ... and a parameter without default actuator group stays without any
-        ecosystem_config.set_weather_parameter("storm", **param_cfg)
-        assert ecosystem_config.weather["storm"]["linked_actuator"] is None
+        # ... even if it's None ...
+        ecosystem_config.set_weather_parameter("wind_gust", linked_actuator_group=None, **param_cfg)
+        assert ecosystem_config.weather["wind_gust"]["linked_actuator_group"] is None
 
     def test_update_weather_parameter(self, ecosystem_config: EcosystemConfig):
         # Partial update: only duration changes, rest stays the same
@@ -916,14 +1019,14 @@ class TestEcosystemConfigWeather:
             "fog": "rainer",
         }
 
-        # A config that has not been normalized falls back on the default group
-        ecosystem_config.weather["fog"]["linked_actuator"] = None
+        # A config using default flag falls back on the default group
+        ecosystem_config.weather["fog"]["linked_actuator_group"] = gv.DEFAULT
         weather_to_group = ecosystem_config.weather_direction_to_group
         assert weather_to_group["fog"] == "fogger"
 
         # A parameter without linked actuator nor default group has no actuator group
         ecosystem_config.set_weather_parameter(
-            "storm", **{**test_data.rain_cfg, "linked_actuator": None})
+            "storm", **{**test_data.rain_cfg, "linked_actuator_group": None})
         assert "storm" not in ecosystem_config.weather_direction_to_group
 
     def test_check_weather_actuator_conflict(self, ecosystem_config: EcosystemConfig):
@@ -931,7 +1034,7 @@ class TestEcosystemConfigWeather:
         weather = ecosystem_config.weather
         check = EcosystemConfig.check_weather_actuator_conflict
         fog_cfg: gv.AnonymousWeatherConfigDict = {
-            **test_data.rain_cfg, "linked_actuator": "fogger"}
+            **test_data.rain_cfg, "linked_actuator_group": "fogger"}
 
         # Different groups don't conflict, and a parameter doesn't conflict
         #  with its own previous config
@@ -941,16 +1044,16 @@ class TestEcosystemConfigWeather:
         # Sharing a group could make two events fight over it
         error_msg = r"Weather parameter 'fog' uses actuator group 'rainer', as 'rain'\.$"
         with pytest.raises(ConfigValidationError, match=error_msg):
-            check("fog", {**fog_cfg, "linked_actuator": "rainer"}, weather)
+            check("fog", {**fog_cfg, "linked_actuator_group": "rainer"}, weather)
 
         # A config that has not been normalized falls back on the default group
         with pytest.raises(ConfigValidationError, match=r"'fogger', as 'mist'"):
-            check("fog", {**fog_cfg, "linked_actuator": None}, {"mist": fog_cfg})
+            check("fog", {**fog_cfg, "linked_actuator_group": gv.DEFAULT}, {"mist": fog_cfg})
         with pytest.raises(ConfigValidationError, match=r"'fogger', as 'fog'"):
-            check("mist", fog_cfg, {"fog": {**fog_cfg, "linked_actuator": None}})
+            check("mist", fog_cfg, {"fog": {**fog_cfg, "linked_actuator_group": gv.DEFAULT}})
 
         # A parameter without actuator group can't conflict
-        check("storm", {**fog_cfg, "linked_actuator": None}, {"mist": fog_cfg})
+        check("storm", {**fog_cfg, "linked_actuator_group": None}, {"mist": fog_cfg})
 
     def test_set_weather_parameter_shared_actuator(
             self,
@@ -960,7 +1063,7 @@ class TestEcosystemConfigWeather:
         # Sharing an actuator group is allowed, but the user is warned to
         #  avoid overlapping events
         ecosystem_config.set_weather_parameter("fog", **test_data.rain_cfg)
-        assert ecosystem_config.weather["fog"]["linked_actuator"] == "rainer"
+        assert ecosystem_config.weather["fog"]["linked_actuator_group"] == "rainer"
         assert "'fog' uses actuator group 'rainer', as 'rain'" in caplog.text
         assert "Make sure their events don't overlap." in caplog.text
 
@@ -987,39 +1090,6 @@ class TestEcosystemConfigHardware:
         # Nothing is added to the ecosystem dict nor to the hardware dicts
         assert set(normalized) == expected_keys
         assert set(hardware[test_data.humidifier_uid]) == expected_hardware_keys
-
-    def test_normalize_config_dict_linked_actuators(self, ecosystem_config: EcosystemConfig):
-        raw_dict = deepcopy(ecosystem_config._config_dict)
-        climate = raw_dict["environment"]["climate"]
-        climate["temperature"]["linked_actuators"] = None
-        climate["wind"]["linked_actuators"] = {"increase": None, "decrease": None}
-        humidity_linked_actuators = deepcopy(climate["humidity"]["linked_actuators"])
-
-        climate = EcosystemConfig.normalize_config_dict(raw_dict)["environment"]["climate"]
-
-        # Missing linked actuators are replaced by the default ones ...
-        assert climate["temperature"]["linked_actuators"] == {
-            "increase": "heater",
-            "decrease": "cooler",
-        }
-        # ... while the ones provided are left untouched, even when they
-        #  unlink all the actuators
-        assert climate["wind"]["linked_actuators"] == {"increase": None, "decrease": None}
-        assert climate["humidity"]["linked_actuators"] == humidity_linked_actuators
-
-    def test_normalize_config_dict_linked_actuator(self, ecosystem_config: EcosystemConfig):
-        raw_dict = deepcopy(ecosystem_config._config_dict)
-        weather = raw_dict["environment"]["weather"]
-        weather["rain"]["linked_actuator"] = None
-        weather["fog"] = {**test_data.rain_cfg, "linked_actuator": "mister"}
-        weather["storm"] = {**test_data.rain_cfg, "linked_actuator": None}
-
-        weather = EcosystemConfig.normalize_config_dict(raw_dict)["environment"]["weather"]
-
-        # Only a missing linked actuator is replaced by the default one, if any
-        assert weather["rain"]["linked_actuator"] == "rainer"
-        assert weather["fog"]["linked_actuator"] == "mister"
-        assert weather["storm"]["linked_actuator"] is None
 
     def test_normalize_config_dict_fail(self, ecosystem_config: EcosystemConfig):
         invalid_dict = deepcopy(ecosystem_config._config_dict)
@@ -1062,10 +1132,9 @@ class TestEcosystemConfigHardware:
         # Climate roles are checked too. 'fogger' would increase both humidity
         #  and temperature
         invalid_dict = deepcopy(valid_dict)
-        invalid_dict["environment"]["climate"]["temperature"]["linked_actuators"] = {
-            "increase": "fogger",
-            "decrease": "cooler",
-        }
+        temperature = invalid_dict["environment"]["climate"]["temperature"]
+        temperature["linked_actuator_group_decrease"] = "cooler"
+        temperature["linked_actuator_group_increase"] = "fogger"
         issues = EcosystemConfig.check_config_logic(invalid_dict, places_dict)
         assert len(issues.errors) == 1
         assert re.search(r"Actuator group 'fogger' is linked .*and.*", issues.errors[0])
@@ -1096,14 +1165,14 @@ class TestEcosystemConfigHardware:
         climate = config_dict["environment"]["climate"]
 
         # Using 'fan' as a cooler conflicts with the default actuators of wind ...
-        climate["temperature"]["linked_actuators"]["decrease"] = "fan"
+        climate["temperature"]["linked_actuator_group_decrease"] = "fan"
         issues = EcosystemConfig.check_config_logic(config_dict, places_dict)
         assert len(issues.errors) == 1
         assert re.search(
             r"Actuator group 'fan' is linked to .*temperature.*wind", issues.errors[0])
 
         # ... which can be unlinked now that they are part of the config
-        climate["wind"]["linked_actuators"]["increase"] = None
+        climate["wind"]["linked_actuator_group_increase"] = None
         issues = EcosystemConfig.check_config_logic(config_dict, places_dict)
         assert issues.errors == []
 

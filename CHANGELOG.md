@@ -71,11 +71,32 @@ _Contracts: gaia ↔ ouranos-core v2_
 - `Ecosystem.get_hardware_group_uids()` is replaced by `Ecosystem.get_actuators()`, which
   returns the mounted actuators of an actuator group, and is used by the subroutines and
   `ActuatorHandler` alike (#553)
+- Climate's `linked_actuators: {increase, decrease}` is flattened into
+  `linked_actuator_group_increase` / `linked_actuator_group_decrease`, and weather's
+  `linked_actuator` is renamed `linked_actuator_group`. Each one takes a group name, `None`
+  for no actuator, or `gv.DEFAULT` (the default) for the parameter's default group, so a
+  single direction can now be set alone. `ecosystems.cfg` files using the old keys still
+  load (a weather `linked_actuator: null` becomes `DEFAULT`); CRUD payloads must use the
+  new ones. Part of contract 2 (#555)
+- Default actuator groups are no longer written into the config when loading
+  `ecosystems.cfg` or setting a parameter: they are resolved when read, and
+  `get_climate_config()` / `get_weather_config()`, hence the payloads sent to Ouranos,
+  return the resolved groups. `DEFAULT` is left out of the saved file, and the weather
+  config is now saved without its default values, like climate, hardware and plants (#555)
+- Requires a gaia-validators release with the PEP 661 sentinels: "no data" is now the
+  `gv.EMPTY` sentinel, checked by identity, instead of `gv.Empty()` / `gv.is_empty()` (#555)
+
+### Removed
+- `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and
+  absent keys are already handled by the typed update kwargs (#555)
 
 ### Development
 - Sandbox script (`scripts/utils/sandbox.sh`) to run the install and update
   scripts in an isolated throwaway environment, leaving the real install,
   `~/.profile` and systemd untouched (#476)
+- Tests for `gv.DEFAULT` in `ecosystems.cfg`: left out of the saved file while `None` is
+  kept, old `linked_actuators` / `linked_actuator` keys flattened at load, and the
+  `<DEFAULT>` YAML token read back as `gv.DEFAULT` (#555)
 
 ### Fixed
 - An ecosystem failing to set up, start, stop or refresh no longer aborts the engine's

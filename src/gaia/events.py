@@ -20,6 +20,7 @@ from pydantic import RootModel, ValidationError
 
 from dispatcher import AsyncEventHandler
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem, Engine
 from gaia.config import ConfigType
@@ -280,7 +281,7 @@ class Events(AsyncEventHandler):
             f"Getting '{payload_name}' payload for {humanize_list(uids)}.")
         for uid in uids:
             data = getattr(self.ecosystems[uid]._payloads, payload_name)
-            if isinstance(data, gv.Empty):
+            if data is EMPTY:
                 continue
             payload_class = payload_classes_dict[payload_name]
             payload: gv.EcosystemPayload = payload_class.from_base(uid, data)
@@ -641,7 +642,7 @@ class Events(AsyncEventHandler):
         self.logger.debug(f"Getting 'picture_arrays' for {humanize_list(uids)}.")
         for uid in uids:
             picture_arrays = self.ecosystems[uid].picture_arrays
-            if isinstance(picture_arrays, gv.Empty):
+            if picture_arrays is EMPTY:
                 continue
             yield uid, picture_arrays
 

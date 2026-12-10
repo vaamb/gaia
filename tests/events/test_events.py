@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import delete
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem, EngineConfig
 from gaia.config.models import PrivateConfigValidator
@@ -297,19 +298,22 @@ class TestOnEvent:
         assert temperature == {
             **test_data.temperature_cfg,
             "parameter": "temperature",
-            "linked_actuators": {"decrease": "cooler", "increase": "heater"},
+            "linked_actuator_group_decrease": "cooler",
+            "linked_actuator_group_increase": "heater",
         }
         humidity = get_climate_cfg(data, "humidity")
         assert humidity == {
             **test_data.humidity_cfg,
             "parameter": "humidity",
-            "linked_actuators": {"decrease": "dehumidifier", "increase": "fogger"},
+            "linked_actuator_group_decrease": "dehumidifier",
+            "linked_actuator_group_increase": "fogger",
         }
         wind = get_climate_cfg(data, "wind")
         assert wind == {
             **test_data.wind_cfg,
             "parameter": "wind",
-            "linked_actuators": {"decrease": None, "increase": "fan"},
+            "linked_actuator_group_decrease": None,
+            "linked_actuator_group_increase": "fan",
         }
 
         """Weather payload"""
@@ -326,7 +330,7 @@ class TestOnEvent:
         # The only injected hardware parametrized is the light switch
         data = get_data(payload)
         assert len(data) == 1
-        h: gv.HardwareConfig = data[0]
+        h: gv.HardwareConfigDict = data[0]
         assert h["uid"] in test_data.IO_dict.keys()
         assert h["name"] == test_data.light_info["name"]
         assert h["address"] == test_data.light_info["address"]
@@ -518,7 +522,7 @@ class TestSendEvent:
         await pictures_subroutine.start()
         await pictures_subroutine.routine()
 
-        assert not isinstance(pictures_subroutine.picture_arrays, gv.Empty)
+        assert pictures_subroutine.picture_arrays is not EMPTY
 
         await events_handler.send_picture_arrays()
 

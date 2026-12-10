@@ -12,6 +12,7 @@ from typing import cast, Literal, Mapping, NamedTuple
 from apscheduler.triggers.interval import IntervalTrigger
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia.hardware import sensor_models
 from gaia.hardware.abc import Sensor
@@ -45,7 +46,7 @@ class Sensors(SubroutineTemplate[Sensor]):
         self._loop_period: float = max(loop_period, 10.0)
         self._get_sensor_records_futures: list[_SensorFuture] = []
         self._slow_sensor_futures: set[_SensorFuture] = set()
-        self._sensors_data: gv.SensorsData | gv.Empty = gv.Empty()
+        self._sensors_data: gv.SensorsData | EMPTY = EMPTY
         #self._data_lock = Lock()
         self._sending_data_task: Task | None = None
         self._climate_routine_counter: int = 0
@@ -143,12 +144,12 @@ class Sensors(SubroutineTemplate[Sensor]):
 
     """Routine specific methods"""
     @property
-    def sensors_data(self) -> gv.SensorsData | gv.Empty:
+    def sensors_data(self) -> gv.SensorsData | EMPTY:
         #async with self._data_lock:
         return self._sensors_data
 
     @sensors_data.setter
-    def sensors_data(self, data: gv.SensorsData | gv.Empty) -> None:
+    def sensors_data(self, data: gv.SensorsData | EMPTY) -> None:
         #async with self._data_lock:
         self._sensors_data = data
 
@@ -226,7 +227,7 @@ class Sensors(SubroutineTemplate[Sensor]):
 
     @staticmethod
     def _get_alarm(
-            record: gv.SensorRecord, 
+            record: gv.SensorRecord,
             limits: ParameterLimits,
     ) -> gv.SensorAlarm | None:
         # Get the alarm direction and delta
@@ -303,7 +304,7 @@ class Sensors(SubroutineTemplate[Sensor]):
         if len(cache["records"]) > 0:
             self.sensors_data = gv.SensorsData(**cache)
         else:
-            self.sensors_data = gv.Empty()
+            self.sensors_data = EMPTY
 
     async def send_data(self) -> None:
         # Check if we use the message broker

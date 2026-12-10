@@ -34,12 +34,21 @@ def _get_yaml() -> ruamel.yaml.YAML:
     def _repr_enum(self: SafeRepresenter, data: Enum) -> ScalarNode:
         return self.represent_scalar("tag:yaml.org,2002:str", data.name)
 
+    def _repr_default(self: SafeRepresenter, data: gv.DefaultValue) -> ScalarNode:
+        return self.represent_scalar("tag:yaml.org,2002:str", "<DEFAULT>")
+
     def _repr_coordinates(self: SafeRepresenter, data: gv.Coordinates) -> SequenceNode:
         return self.represent_sequence("tag:yaml.org,2002:seq", tuple(data))
 
     ruamel.yaml.add_representer(time, _repr_time, yaml.representer)
     ruamel.yaml.add_representer(gv.Coordinates, _repr_coordinates, yaml.representer)
+    ruamel.yaml.add_representer(gv.DefaultValue, _repr_default, yaml.representer)
     ruamel.yaml.add_multi_representer(Enum, _repr_enum, yaml.representer)
+    # `gv.DEFAULT` is a singleton: write it as a plain token each time rather
+    #  than as an anchor and aliases
+    ignore_aliases = yaml.representer.ignore_aliases
+    yaml.representer.ignore_aliases = (
+        lambda data: data is gv.DEFAULT or ignore_aliases(data))
     yaml.Constructor = SafeConstructor
 
     return yaml

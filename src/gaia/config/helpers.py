@@ -82,14 +82,6 @@ def to_dt(_time: time) -> datetime:
     return datetime.combine(_date, _time)
 
 
-def remove_missing(to_clean: dict) -> dict:
-    return {
-        key: value
-        for key, value in to_clean.items()
-        if not gv.is_missing(value)
-    }
-
-
 async def event_wait(event: Event, timeout: float | int):
     # suppress TimeoutError because wait_for returns False in case of timeout
     with suppress(asyncio.TimeoutError):

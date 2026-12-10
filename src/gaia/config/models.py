@@ -114,6 +114,10 @@ class RootClimateValidator(RootModel):
     root: dict[gv.ClimateParameter, gv.AnonymousClimateConfig]
 
 
+class RootWeatherValidator(RootModel):
+    root: dict[gv.WeatherParameter, gv.AnonymousWeatherConfig]
+
+
 class _SerializableMeasure(gv.Measure):
     @model_serializer
     def serialize_model(self) -> str:

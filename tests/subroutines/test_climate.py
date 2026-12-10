@@ -3,6 +3,7 @@ from typing import cast
 import pytest
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem
 from gaia.actuator_handler import Direction
@@ -276,7 +277,7 @@ class TestClimateSubroutine:
     async def test_routine(self, climate_subroutine: Climate, sensors_subroutine: Sensors):
         # Sensors data are required ...
         await sensors_subroutine.routine()
-        assert not isinstance(sensors_subroutine.sensors_data, gv.Empty)
+        assert sensors_subroutine.sensors_data is not EMPTY
 
         # Enable the subroutine
         climate_subroutine.enable()
@@ -337,7 +338,8 @@ class TestClimateSubroutine:
             "temperature",
             **{
                 **test_data.temperature_cfg,
-                "linked_actuators": {"increase": "warmer", "decrease": None},
+                "linked_actuator_group_decrease": None,
+                "linked_actuator_group_increase": "warmer",
             },
         )
         await ecosystem.refresh()

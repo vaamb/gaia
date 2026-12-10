@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 import gaia_validators as gv
+from gaia_validators import EMPTY
 
 from gaia import Ecosystem
 from gaia.subroutines import Sensors, sensors
@@ -58,7 +59,7 @@ class TestSensorsSubroutine:
         # Test start, routine, refresh and stop
         await sensors_subroutine.start()
 
-        assert sensors_subroutine.sensors_data == gv.Empty()
+        assert sensors_subroutine.sensors_data is EMPTY
 
         await sensors_subroutine.routine()
 
@@ -82,7 +83,7 @@ class TestSensorRecords:
     async def test_add_sensor_records(self, sensors_subroutine: Sensors):
         cache = _make_cache()
         cache = await sensors_subroutine._add_sensor_records(cache)
-        
+
         assert len(cache["records"]) == len(test_data.sensor_info["measures"])
 
     @with_hardware(sensor_dict)
@@ -110,8 +111,8 @@ class TestSensorRecords:
 
     @with_hardware(sensors_dict)
     async def test_add_sensor_records_failing_hardware(
-            self, 
-            sensors_subroutine: Sensors, 
+            self,
+            sensors_subroutine: Sensors,
             monkeypatch: pytest.MonkeyPatch,
             caplog: pytest.LogCaptureFixture,
     ):

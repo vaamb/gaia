@@ -22,14 +22,14 @@ from gaia.config.base import BaseConfig
 from gaia.config.ecosystem_config import _MetaEcosystemConfig, EcosystemConfig
 from gaia.config.helpers import (
     dump_json, dump_yaml, event_wait, file_checksum, format_pydantic_error, load_json,
-    load_yaml, remove_missing, validate_from_root_model)
+    load_yaml, validate_from_root_model)
 from gaia.config.models import (
     CacheType, ChaosMemory, ChaosMemoryRootValidator, ChaosMemoryValidator,
     ConfigType, ConfigValidationError, CoordinatesDict, DEFAULT_PLACE,
     EcosystemBaseUpdateDict, EcosystemConfigDict, EcosystemConfigValidator,
     PrivateConfigDict, PrivateConfigValidator, RootClimateValidator,
-    RootEcosystemsConfigValidator, RootHardwareValidator, RootPlantsValidator,
-    SunTimesCacheData)
+    RootWeatherValidator, RootEcosystemsConfigValidator, RootHardwareValidator,
+    RootPlantsValidator, SunTimesCacheData)
 from gaia.exceptions import EcosystemNotFound, UndefinedParameter
 from gaia.hardware import Hardware
 from gaia.hardware.multiplexers import Multiplexer
@@ -382,13 +382,16 @@ class EngineConfig(metaclass=SingletonMeta):
         # Get the data
         cfg = deepcopy(self.ecosystems_config_dict)
         # Format it
-        for uid in cfg:
-            cfg[uid]["hardware"] = validate_from_root_model(
-                cfg[uid]["hardware"], RootHardwareValidator, exclude_defaults=True)
-            cfg[uid]["environment"]["climate"] = validate_from_root_model(
-                cfg[uid]["environment"]["climate"], RootClimateValidator, exclude_defaults=True)
-            cfg[uid]["plants"] = validate_from_root_model(
-                cfg[uid]["plants"], RootPlantsValidator, exclude_defaults=True)
+        for uid, eco in cfg.items():
+            eco["hardware"] = validate_from_root_model(
+                eco["hardware"], RootHardwareValidator, exclude_defaults=True)
+            environment = eco["environment"]
+            environment["climate"] = validate_from_root_model(
+                environment["climate"], RootClimateValidator, exclude_defaults=True)
+            environment["weather"] = validate_from_root_model(
+                environment["weather"], RootWeatherValidator, exclude_defaults=True)
+            eco["plants"] = validate_from_root_model(
+                eco["plants"], RootPlantsValidator, exclude_defaults=True)
         # Dump the data
         config_path = self.get_file_path(ConfigType.ecosystems)
         await dump_yaml(cfg, config_path)
@@ -562,11 +565,10 @@ class EngineConfig(metaclass=SingletonMeta):
             **updating_values: Unpack[EcosystemBaseUpdateDict],
     ) -> None:
         ecosystem_ids = self.get_IDs(ecosystem_id)
-        info = remove_missing(updating_values)  # ty: ignore[invalid-argument-type]
-        if "name" in info:
-            self.ecosystems_config_dict[ecosystem_ids.uid]["name"] = info["name"]
-        if "status" in info:
-            self.ecosystems_config_dict[ecosystem_ids.uid]["status"] = info["status"]
+        if "name" in updating_values:
+            self.ecosystems_config_dict[ecosystem_ids.uid]["name"] = updating_values["name"]
+        if "status" in updating_values:
+            self.ecosystems_config_dict[ecosystem_ids.uid]["status"] = updating_values["status"]
 
     def delete_ecosystem(self, ecosystem_id: str) -> None:
         ecosystem_ids = self.get_IDs(ecosystem_id)
