@@ -1049,7 +1049,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         if parameter == "light":
             return
-        measure = climate_cfg.get("linked_measure") or parameter
+        linked_measure = climate_cfg.get("linked_measure")
+        measure = linked_measure if linked_measure is not gv.DEFAULT else parameter
         sensed_measures = cls._get_sensed_measures(hardware)
         if measure in sensed_measures:
             return
