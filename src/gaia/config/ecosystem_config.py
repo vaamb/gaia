@@ -242,6 +242,16 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
                 cls.check_hardware_groups_conflict(hardware_uid, hardware_cfg, climate)
             except ConfigValidationError as e:
                 errors.append(str(e))
+        # Each parameter is only checked against the previous ones so that each
+        #  conflict is reported once
+        checked_climate: dict[gv.ClimateParameter, gv.AnonymousClimateConfigDict] = {}
+        for parameter, climate_cfg in climate.items():
+            try:
+                cls.check_climate_measure_conflict(parameter, climate_cfg, checked_climate)
+            except ConfigValidationError as e:
+                errors.append(str(e))
+            finally:
+                checked_climate[parameter] = climate_cfg
         # Check climate parameters (warnings)
         for parameter, climate_cfg in climate.items():
             try:
@@ -919,7 +929,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         :raises ValueError: If the provided values are invalid, if no sensor
                             of the ecosystem measures the parameter or if one
                             of its actuator groups already has a different climate
-                            role.
+                            role, or if its measure already regulates another
+                            climate parameter.
         """
         parameter = parameter_adapter.validate_python(parameter)
         try:
@@ -939,6 +950,8 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             self.check_climate_has_actuator(parameter, validated_value, self.hardware_dict)
         except ConfigValidationError as e:
             self.logger.warning(str(e))
+        # Make sure no other climate parameter is regulated by the same measure
+        self.check_climate_measure_conflict(parameter, validated_value, self.climate)
         # Make sure the new climate parameter's actuators have no other
         #  climate role, neither through their group ...
         self.check_climate_actuators_conflict(parameter, validated_value, self.climate)
@@ -1421,6 +1434,41 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             raise ConfigValidationError(
                 f"An actuator group can only serve one climate parameter and "
                 f"direction. {' '.join(errors)}"
+            )
+
+    @classmethod
+    def check_climate_measure_conflict(
+            cls,
+            parameter: gv.ClimateParameter,
+            climate_cfg: gv.AnonymousClimateConfigDict,
+            climate: dict[gv.ClimateParameter, gv.AnonymousClimateConfigDict],
+    ) -> None:
+        """Check that no other climate parameter is regulated by the same
+        measure.
+
+        Two parameters regulated by the same measure would have two PIDs fight
+        to reach different targets, and their sensor alarms would overwrite each
+        other.
+
+        :param parameter: The climate parameter name.
+        :param climate_cfg: The validated climate config of the parameter.
+        :param climate: The climate config of the ecosystem. `parameter` is
+                        skipped if present.
+        :raises ConfigValidationError: If another climate parameter is
+                                       regulated on the same measure.
+        """
+        measure = cls._compute_climate_measure(parameter, climate_cfg)
+        others: list[str] = [
+            f"'{other_parameter}'"
+            for other_parameter, other_cfg in climate.items()
+            if other_parameter != parameter
+            and cls._compute_climate_measure(other_parameter, other_cfg) == measure
+        ]
+        if others:
+            raise ConfigValidationError(
+                f"Climate parameter '{parameter}' is regulated on measure "
+                f"'{measure}', as {humanize_list(others)}. A measure can only "
+                f"regulate one climate parameter."
             )
 
     # ---------------------------------------------------------------------------
