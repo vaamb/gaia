@@ -85,6 +85,12 @@ _Contracts: gaia ↔ ouranos-core v2_
   config is now saved without its default values, like climate, hardware and plants (#555)
 - Requires a gaia-validators release with the PEP 661 sentinels: "no data" is now the
   `gv.EMPTY` sentinel, checked by identity, instead of `gv.Empty()` / `gv.is_empty()` (#555)
+- A climate parameter's `linked_measure` now defaults to `gv.DEFAULT` (a `None` still
+  loads as `DEFAULT`) and, like the actuator groups, is resolved when read:
+  `get_climate_config()`, the parameter name is used by default (#556)
+- Two climate parameters regulated on the same measure are now refused, when loading
+  `ecosystems.cfg` and when setting a climate parameter, as their PIDs would fight to
+  reach different targets. (#556)
 
 ### Removed
 - `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and
@@ -143,6 +149,9 @@ _Contracts: gaia ↔ ouranos-core v2_
 - An actuator handler created before its group got a climate role (or before the role
   changed) kept the direction and PID it was created with, and failed Climate's loop
   (#541)
+- Sensor alarms now apply to the measure a climate parameter is regulated on. The limits
+  were looked up by parameter name, so a parameter with a `linked_measure` (e.g.
+  `humidity` → `absolute_humidity`) never raised its alarm (#TODO)
 
 ---
 
