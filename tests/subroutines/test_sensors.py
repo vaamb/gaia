@@ -179,6 +179,16 @@ class TestAddSensorWarnings:
 
         assert [alarm.measure for alarm in cache["alarms"]] == ["temperature"]
 
+    async def test_alarm_on_linked_measure(self, sensors_subroutine: Sensors):
+        # 'humidity' is regulated on 'absolute_humidity': the alarm limits
+        #  apply to that measure, not to the parameter name
+        sensors_subroutine.config.set_climate_parameter(
+            "humidity", **{**test_data.humidity_cfg, "alarm": 2.0})
+        cache = sensors_subroutine._add_sensor_warnings(
+            _make_cache(("humidity", 80.0), ("absolute_humidity", 80.0)))
+
+        assert [alarm.measure for alarm in cache["alarms"]] == ["absolute_humidity"]
+
     async def test_no_alarm_threshold(self, sensors_subroutine: Sensors):
         sensors_subroutine.config.set_climate_parameter(
             "temperature", **{"day": 20.0, "night": 20.0, "hysteresis": 1.0, "alarm": None})
