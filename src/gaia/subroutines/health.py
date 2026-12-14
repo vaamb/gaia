@@ -14,7 +14,6 @@ import gaia_validators as gv
 from gaia_validators import EMPTY
 
 from gaia.dependencies import check_dependencies
-from gaia.hardware import camera_models
 from gaia.hardware.abc import Camera, Measure
 from gaia.subroutines.template import SubroutineTemplate
 
@@ -40,8 +39,6 @@ class _PartialHealthRecord(TypedDict):
 
 
 class Health(SubroutineTemplate[Camera]):
-    _hardware_choices: dict[str, type[Camera]] = camera_models
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         # Picture size

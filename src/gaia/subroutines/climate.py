@@ -8,8 +8,7 @@ import gaia_validators as gv
 from gaia_validators import EMPTY
 
 from gaia.actuator_handler import HystericalPID
-from gaia.config.defaults import Direction, ClimateDirection
-from gaia.hardware import actuator_models
+from gaia.config.defaults import ClimateDirection, Direction
 from gaia.hardware.abc import Actuator
 from gaia.subroutines.template import SubroutineTemplate
 
@@ -22,8 +21,6 @@ MISSES_BEFORE_STOP = 5
 
 
 class Climate(SubroutineTemplate[Actuator]):
-    _hardware_choices: dict[str, type[Actuator]] = actuator_models
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         # Routine parameters

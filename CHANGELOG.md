@@ -67,7 +67,9 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Subroutines now select their hardware by capability with the new
   `Ecosystem.get_hardware_with_capability()`. `SubroutineTemplate.hardware` is now an
   abstract property that each subroutine implements.
-  `SubroutineTemplate.get_hardware_needed_uid()` is removed (#551, #552)
+  `SubroutineTemplate.get_hardware_needed_uid()` is removed, as are
+  `SubroutineTemplate.hardware_choices` and the `_hardware_choices` class attribute
+  each subroutine had to define (#551, #552, #557)
 - `Ecosystem.get_hardware_group_uids()` is replaced by `Ecosystem.get_actuators()`, which
   returns the mounted actuators of an actuator group, and is used by the subroutines and
   `ActuatorHandler` alike (#553)

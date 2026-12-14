@@ -12,7 +12,6 @@ from anyio.to_thread import run_sync
 from apscheduler.triggers.interval import IntervalTrigger
 
 from gaia.dependencies import check_dependencies
-from gaia.hardware import camera_models
 from gaia.hardware.abc import Camera
 from gaia.subroutines.template import SubroutineTemplate
 
@@ -33,8 +32,6 @@ _null_scored_image: ScoredImage = {
 
 
 class Pictures(SubroutineTemplate[Camera]):
-    _hardware_choices: dict[str, type[Camera]] = camera_models
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         # Frequencies

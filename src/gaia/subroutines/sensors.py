@@ -14,7 +14,6 @@ from apscheduler.triggers.interval import IntervalTrigger
 import gaia_validators as gv
 from gaia_validators import EMPTY
 
-from gaia.hardware import sensor_models
 from gaia.hardware.abc import Sensor
 from gaia.subroutines.template import SubroutineTemplate
 
@@ -38,8 +37,6 @@ class AlarmLimits(NamedTuple):
 
 
 class Sensors(SubroutineTemplate[Sensor]):
-    _hardware_choices: dict[str, type[Sensor]] = sensor_models
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         loop_period = float(self.ecosystem.engine.config.app_config.SENSORS_LOOP_PERIOD)
