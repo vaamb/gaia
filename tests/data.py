@@ -228,7 +228,7 @@ temperature_cfg: gv.AnonymousClimateConfigDict = {
     "alarm": None,
     "linked_actuator_group_decrease": gv.DEFAULT,
     "linked_actuator_group_increase": gv.DEFAULT,
-    "linked_measure": None,
+    "linked_measure": gv.DEFAULT,
 }
 
 
@@ -250,7 +250,7 @@ wind_cfg: gv.AnonymousClimateConfigDict = {
     "alarm": None,
     "linked_actuator_group_decrease": gv.DEFAULT,
     "linked_actuator_group_increase": gv.DEFAULT,
-    "linked_measure": None,
+    "linked_measure": gv.DEFAULT,
 }
 
 
