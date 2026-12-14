@@ -900,6 +900,9 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             actuator_groups = self._compute_climate_actuator_groups(parameter, data)
             data["linked_actuator_group_decrease"] = actuator_groups.decrease
             data["linked_actuator_group_increase"] = actuator_groups.increase
+            # Inject default measure instead of `gv.DEFAULT`
+            if data["linked_measure"] is gv.DEFAULT:
+                data["linked_measure"] = parameter
             return gv.ClimateConfig(parameter=parameter, **data)
 
     def set_climate_parameter(
