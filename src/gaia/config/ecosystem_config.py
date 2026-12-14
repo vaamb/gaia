@@ -901,8 +901,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             data["linked_actuator_group_decrease"] = actuator_groups.decrease
             data["linked_actuator_group_increase"] = actuator_groups.increase
             # Inject default measure instead of `gv.DEFAULT`
-            if data["linked_measure"] is gv.DEFAULT:
-                data["linked_measure"] = parameter
+            data["linked_measure"] = self._compute_climate_measure(parameter, data)
             return gv.ClimateConfig(parameter=parameter, **data)
 
     def set_climate_parameter(
@@ -1005,6 +1004,17 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
             )
 
     @staticmethod
+    def _compute_climate_measure(
+            parameter: gv.ClimateParameter,
+            climate_cfg: gv.AnonymousClimateConfigDict,
+    ) -> str:
+        measure = climate_cfg.get("linked_measure", gv.DEFAULT)
+        if measure is gv.DEFAULT:
+            return parameter
+        assert isinstance(measure, str)
+        return measure
+
+    @staticmethod
     def _get_sensed_measures(
             hardware: dict[str, gv.AnonymousHardwareConfigDict],
     ) -> set[str]:
@@ -1049,8 +1059,7 @@ class EcosystemConfig(metaclass=_MetaEcosystemConfig):
         """
         if parameter == "light":
             return
-        linked_measure = climate_cfg.get("linked_measure")
-        measure = linked_measure if linked_measure is not gv.DEFAULT else parameter
+        measure = cls._compute_climate_measure(parameter, climate_cfg)
         sensed_measures = cls._get_sensed_measures(hardware)
         if measure in sensed_measures:
             return
