@@ -8,7 +8,7 @@ from gaia_validators import EMPTY
 
 from gaia import Ecosystem
 from gaia.subroutines import Sensors, sensors
-from gaia.subroutines.sensors import ParameterLimits
+from gaia.subroutines.sensors import AlarmLimits
 
 from tests import data as test_data
 from tests.utils import with_hardware
@@ -133,7 +133,7 @@ class TestSensorRecords:
 class TestGetAlarm:
     # Hysteresis band is [19.0, 21.0], `high` from a delta of 2.0 (alarm),
     #  `critical` from a delta of 3.0 (alarm + hysteresis)
-    limits = ParameterLimits(target=20.0, hysteresis=1.0, alarm=2.0)
+    limits = AlarmLimits(target=20.0, hysteresis=1.0, alarm=2.0)
 
     @staticmethod
     def _record(value: float) -> gv.SensorRecord:
