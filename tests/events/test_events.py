@@ -300,6 +300,7 @@ class TestOnEvent:
             "parameter": "temperature",
             "linked_actuator_group_decrease": "cooler",
             "linked_actuator_group_increase": "heater",
+            "linked_measure": "temperature",
         }
         humidity = get_climate_cfg(data, "humidity")
         assert humidity == {
@@ -307,6 +308,7 @@ class TestOnEvent:
             "parameter": "humidity",
             "linked_actuator_group_decrease": "dehumidifier",
             "linked_actuator_group_increase": "fogger",
+            "linked_measure": "absolute_humidity",
         }
         wind = get_climate_cfg(data, "wind")
         assert wind == {
@@ -314,6 +316,7 @@ class TestOnEvent:
             "parameter": "wind",
             "linked_actuator_group_decrease": None,
             "linked_actuator_group_increase": "fan",
+            "linked_measure": "wind",
         }
 
         """Weather payload"""

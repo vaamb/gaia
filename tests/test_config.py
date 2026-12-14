@@ -791,12 +791,13 @@ class TestEcosystemConfigClimate:
         }
         ecosystem_config.set_climate_parameter("light", **param_cfg)
 
-        # The default linked actuators are injected when `gv.DEFAULT` is given
+        # The default linked actuators and measure are injected when `gv.DEFAULT` is given
         result = ecosystem_config.get_climate_config("light")
         assert result == gv.ClimateConfig(
             parameter="light",
             linked_actuator_group_decrease=None,
             linked_actuator_group_increase="light",
+            linked_measure="light",
             **param_cfg,
         )
 
@@ -805,11 +806,13 @@ class TestEcosystemConfigClimate:
             "light",
             linked_actuator_group_decrease=None,
             linked_actuator_group_increase="led",
+            linked_measure="UV",
             **param_cfg,
         )
         result = ecosystem_config.get_climate_config("light")
         assert result.linked_actuator_group_decrease is None
         assert result.linked_actuator_group_increase == "led"
+        assert result.linked_measure == "UV"
 
     def test_check_climate_parameter(self, ecosystem_config: EcosystemConfig):
         hardware_cfg = ecosystem_config.hardware_dict
