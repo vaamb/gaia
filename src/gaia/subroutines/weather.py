@@ -6,14 +6,11 @@ from apscheduler.triggers.cron import CronTrigger
 import gaia_validators as gv
 
 from gaia.actuator_handler import ActuatorHandler, Timer
-from gaia.hardware import actuator_models
 from gaia.hardware.abc import Actuator
 from gaia.subroutines.template import SubroutineTemplate
 
 
 class Weather(SubroutineTemplate[Actuator]):
-    _hardware_choices: dict[str, type[Actuator]] = actuator_models
-
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         # Routine parameters

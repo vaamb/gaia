@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 import logging
 from time import monotonic
 import typing as t
-from typing import Any, Generic, Mapping, TypeVar
+from typing import Generic, Mapping, TypeVar
 
 from gaia.hardware.abc import Actuator, Camera, Sensor
 
@@ -18,8 +18,6 @@ HardwareT = TypeVar("HardwareT", bound=Actuator | Camera | Sensor)
 
 
 class SubroutineTemplate(ABC, Generic[HardwareT]):
-    _hardware_choices: dict[str, type[HardwareT]]
-
     def __init__(self, ecosystem: Ecosystem) -> None:
         """Base class to manage an ecosystem subroutine"""
         self._ecosystem: Ecosystem = ecosystem
@@ -29,12 +27,6 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
             f"gaia.engine.{eco_name}.{self.name}")
         self.logger.debug("Initializing ...")
         self._started: bool = False
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        if getattr(cls, "_hardware_choices", None) is None:
-            raise TypeError(
-                f"{cls.__name__} must define '_hardware_choices' class attribute")
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"{self.__class__.__name__}({self.ecosystem.uid}, status={self.started})"
@@ -89,10 +81,6 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
     def manageable(self) -> bool:
         return self._compute_if_manageable()
 
-    @property
-    def hardware_choices(self) -> dict[str, type[HardwareT]]:
-        return self._hardware_choices
-
     # ---------------------------------------------------------------------------
     #   API calls
     # ---------------------------------------------------------------------------
@@ -118,10 +106,6 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
         If the subroutine is no longer manageable, it is stopped instead of
         being refreshed.
         """
-        assert all(
-            hardware.model in self.hardware_choices
-            for hardware in self.hardware.values()
-        )
         # Make sure the routine is still manageable
         if not self._compute_if_manageable():
             self.logger.warning(
