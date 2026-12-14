@@ -8,7 +8,7 @@ from gaia_validators import EMPTY
 
 from gaia import Ecosystem
 from gaia.subroutines import Sensors, sensors
-from gaia.subroutines.sensors import ParameterLimits
+from gaia.subroutines.sensors import AlarmLimits
 
 from tests import data as test_data
 from tests.utils import with_hardware
@@ -133,7 +133,7 @@ class TestSensorRecords:
 class TestGetAlarm:
     # Hysteresis band is [19.0, 21.0], `high` from a delta of 2.0 (alarm),
     #  `critical` from a delta of 3.0 (alarm + hysteresis)
-    limits = ParameterLimits(target=20.0, hysteresis=1.0, alarm=2.0)
+    limits = AlarmLimits(target=20.0, hysteresis=1.0, alarm=2.0)
 
     @staticmethod
     def _record(value: float) -> gv.SensorRecord:
@@ -178,6 +178,16 @@ class TestAddSensorWarnings:
             _make_cache(("humidity", 100.0), ("temperature", 30.0)))
 
         assert [alarm.measure for alarm in cache["alarms"]] == ["temperature"]
+
+    async def test_alarm_on_linked_measure(self, sensors_subroutine: Sensors):
+        # 'humidity' is regulated on 'absolute_humidity': the alarm limits
+        #  apply to that measure, not to the parameter name
+        sensors_subroutine.config.set_climate_parameter(
+            "humidity", **{**test_data.humidity_cfg, "alarm": 2.0})
+        cache = sensors_subroutine._add_sensor_warnings(
+            _make_cache(("humidity", 80.0), ("absolute_humidity", 80.0)))
+
+        assert [alarm.measure for alarm in cache["alarms"]] == ["absolute_humidity"]
 
     async def test_no_alarm_threshold(self, sensors_subroutine: Sensors):
         sensors_subroutine.config.set_climate_parameter(

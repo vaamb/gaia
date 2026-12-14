@@ -252,10 +252,8 @@ class Climate(SubroutineTemplate[Actuator]):
 
     def _get_measure_for_parameter(self, parameter: gv.ClimateParameter) -> str:
         climate_cfg = self.config.get_climate_config(parameter)
-        return (
-            climate_cfg.linked_measure
-            if climate_cfg.linked_measure else parameter
-        )
+        assert not isinstance(climate_cfg.linked_measure, gv.DefaultValue)
+        return climate_cfg.linked_measure
 
     async def _get_sensors_average(self) -> dict[str, float]:
         # Get the sensors average

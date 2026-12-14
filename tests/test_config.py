@@ -791,12 +791,13 @@ class TestEcosystemConfigClimate:
         }
         ecosystem_config.set_climate_parameter("light", **param_cfg)
 
-        # The default linked actuators are injected when `gv.DEFAULT` is given
+        # The default linked actuators and measure are injected when `gv.DEFAULT` is given
         result = ecosystem_config.get_climate_config("light")
         assert result == gv.ClimateConfig(
             parameter="light",
             linked_actuator_group_decrease=None,
             linked_actuator_group_increase="light",
+            linked_measure="light",
             **param_cfg,
         )
 
@@ -805,11 +806,13 @@ class TestEcosystemConfigClimate:
             "light",
             linked_actuator_group_decrease=None,
             linked_actuator_group_increase="led",
+            linked_measure="UV",
             **param_cfg,
         )
         result = ecosystem_config.get_climate_config("light")
         assert result.linked_actuator_group_decrease is None
         assert result.linked_actuator_group_increase == "led"
+        assert result.linked_measure == "UV"
 
     def test_check_climate_parameter(self, ecosystem_config: EcosystemConfig):
         hardware_cfg = ecosystem_config.hardware_dict
@@ -843,6 +846,36 @@ class TestEcosystemConfigClimate:
         # A typo is not sensed by any sensor, and gets a hint
         with pytest.raises(ConfigValidationError, match=r".*Did you mean 'temperature'\?"):
             check("temprature", climate_cfg, hardware_cfg)
+
+    def test_check_climate_measure_conflict(self, ecosystem_config: EcosystemConfig):
+        # 'temperature' is regulated on its own name, 'humidity' on 'absolute_humidity'
+        climate = ecosystem_config.climate
+        check = EcosystemConfig.check_climate_measure_conflict
+        climate_cfg: gv.AnonymousClimateConfigDict = deepcopy(test_data.temperature_cfg)
+
+        # Different measures don't conflict, and a parameter doesn't conflict
+        #  with its own previous config
+        check("air_temperature", {**climate_cfg, "linked_measure": "air_temp"}, climate)
+        check("humidity", deepcopy(test_data.humidity_cfg), climate)
+
+        # Two PIDs would fight over the same measure
+        error_msg = (
+            r"Climate parameter 'air_temperature' is regulated on measure "
+            r"'temperature', as 'temperature'\. A measure can only regulate one "
+            r"climate parameter\.$"
+        )
+        with pytest.raises(ConfigValidationError, match=error_msg):
+            check("air_temperature", {**climate_cfg, "linked_measure": "temperature"}, climate)
+
+        # `gv.DEFAULT` falls back on the parameter name, on both sides
+        with pytest.raises(ConfigValidationError, match=r"'absolute_humidity', as 'humidity'"):
+            check("absolute_humidity", climate_cfg, climate)
+
+    def test_set_climate_parameter_measure_conflict(self, ecosystem_config: EcosystemConfig):
+        param_cfg = {**test_data.temperature_cfg, "linked_measure": "absolute_humidity"}
+        with pytest.raises(ConfigValidationError, match=r"'absolute_humidity', as 'humidity'"):
+            ecosystem_config.set_climate_parameter("air_temperature", **param_cfg)
+        assert "air_temperature" not in ecosystem_config.climate
 
     def test_check_climate_has_actuator(self, ecosystem_config: EcosystemConfig):
         # The ecosystem has a sensor and a humidifier, in the 'fogger' and
@@ -1145,6 +1178,15 @@ class TestEcosystemConfigHardware:
         issues = EcosystemConfig.check_config_logic(invalid_dict, places_dict)
         assert len(issues.errors) == 1
         assert re.search(r"Hardware 'VirtualHumidifier' .* belongs .*fogger.*heater", issues.errors[0])
+
+        # ... and so are measures, once per conflict
+        invalid_dict = deepcopy(valid_dict)
+        invalid_dict["environment"]["climate"]["wind"]["linked_measure"] = "temperature"
+        issues = EcosystemConfig.check_config_logic(invalid_dict, places_dict)
+        assert issues.errors == [
+            "Climate parameter 'wind' is regulated on measure 'temperature', as "
+            "'temperature'. A measure can only regulate one climate parameter."
+        ]
 
         # Weather parameters sharing an actuator group are only reported, once
         #  per conflict

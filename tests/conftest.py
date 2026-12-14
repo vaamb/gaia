@@ -10,8 +10,6 @@ from typing import AsyncGenerator, Generator, TypeVar
 import pytest
 import pytest_asyncio
 
-import gaia_validators as gv
-
 from gaia.actuator_handler import ActuatorHandler
 from gaia.config import BaseConfig, EcosystemConfig, EngineConfig, GaiaConfigHelper
 from gaia.ecosystem import Ecosystem

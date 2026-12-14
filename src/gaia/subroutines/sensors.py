@@ -31,7 +31,7 @@ class _SensorFuture(Task):
     hardware_uid: str
 
 
-class ParameterLimits(NamedTuple):
+class AlarmLimits(NamedTuple):
     target: float
     hysteresis: float
     alarm: float
@@ -228,7 +228,7 @@ class Sensors(SubroutineTemplate[Sensor]):
     @staticmethod
     def _get_alarm(
             record: gv.SensorRecord,
-            limits: ParameterLimits,
+            limits: AlarmLimits,
     ) -> gv.SensorAlarm | None:
         # Get the alarm direction and delta
         direction: gv.Position
@@ -263,20 +263,25 @@ class Sensors(SubroutineTemplate[Sensor]):
     def _add_sensor_warnings(self, cache: gv.SensorsDataDict) -> gv.SensorsDataDict:
         # Get the target, the hysteresis and the alarm threshold
         pod: Literal["day", "night"] = "day" if self.config.is_day() else "night"
-        parameter_limits: dict[str, ParameterLimits] = {
-            parameter: ParameterLimits(values[pod], values["hysteresis"], values["alarm"])
-            for parameter, values in self.config.climate.items()
-            if values["alarm"] is not None
-        }
-        # If no `parameter_limits`: stop
-        if not parameter_limits:
+        alarm_limits: dict[str, AlarmLimits] = {}
+        for parameter in self.config.climate:
+            # Use `get_climate_config` so the `linked_measure` is patched
+            cfg = self.config.get_climate_config(parameter)
+            if cfg.alarm is None:
+                continue
+            # `gv.DEFAULT` is replaced when calling `EcosystemConfig.get_climate_config()`
+            assert not isinstance(cfg.linked_measure, gv.DefaultValue)
+            alarm_limits[cfg.linked_measure] = AlarmLimits(
+                target=getattr(cfg, pod), hysteresis=cfg.hysteresis, alarm=cfg.alarm)
+        # If no `alarm_limits`: stop
+        if not alarm_limits:
             return cache
 
         sensor_warnings: list[gv.SensorAlarm] = []
         for record in cache["records"]:
-            if record.measure not in parameter_limits:
+            if record.measure not in alarm_limits:
                 continue
-            sensor_alarm = self._get_alarm(record, parameter_limits[record.measure])
+            sensor_alarm = self._get_alarm(record, alarm_limits[record.measure])
             if sensor_alarm is not None:
                 sensor_warnings.append(sensor_alarm)
         cache["alarms"] = sensor_warnings
