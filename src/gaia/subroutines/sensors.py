@@ -270,7 +270,7 @@ class Sensors(SubroutineTemplate[Sensor]):
             if cfg.alarm is None:
                 continue
             # `gv.DEFAULT` is replaced when calling `EcosystemConfig.get_climate_config()`
-            assert cfg.linked_measure is not gv.DEFAULT
+            assert not isinstance(cfg.linked_measure, gv.DefaultValue)
             alarm_limits[cfg.linked_measure] = AlarmLimits(
                 target=getattr(cfg, pod), hysteresis=cfg.hysteresis, alarm=cfg.alarm)
         # If no `alarm_limits`: stop
