@@ -93,6 +93,10 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Two climate parameters regulated on the same measure are now refused, when loading
   `ecosystems.cfg` and when setting a climate parameter, as their PIDs would fight to
   reach different targets. (#556)
+- The database and the message broker are now called "services" rather than "plugins", to
+  free the term for an upcoming plugin system. `Engine.plugins_needed`,
+  `plugins_initialized`, `init_plugins()` and `stop_plugins()` are renamed
+  `services_needed`, `services_initialized`, `init_services()` and `stop_services()` (#558)
 
 ### Removed
 - `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and

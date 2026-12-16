@@ -21,23 +21,23 @@ class TestEngine:
     async def test_engine_dict(self, engine: Engine, engine_config: EngineConfig):
         assert engine.config.__dict__ == engine_config.__dict__
 
-    async def test_plugins_needed(self, engine: Engine):
-        assert not engine.plugins_needed
+    async def test_services_needed(self, engine: Engine):
+        assert not engine.services_needed
 
         # Test when only communication is required
         engine.config.app_config.COMMUNICATE_WITH_OURANOS = True
-        assert engine.plugins_needed
+        assert engine.services_needed
         engine.config.app_config.COMMUNICATE_WITH_OURANOS = False
 
         # Test when only DB is required
         engine.config.app_config.USE_DATABASE = True
-        assert engine.plugins_needed
+        assert engine.services_needed
         engine.config.app_config.USE_DATABASE = False
 
         # Test when both communication and DB are required
         engine.config.app_config.COMMUNICATE_WITH_OURANOS = True
         engine.config.app_config.USE_DATABASE = True
-        assert engine.plugins_needed
+        assert engine.services_needed
         engine.config.app_config.COMMUNICATE_WITH_OURANOS = False
         engine.config.app_config.USE_DATABASE = False
 
@@ -121,25 +121,25 @@ class TestEngine:
         assert not engine.db_started
 
     @pytest.mark.timeout(10)
-    async def test_plugins(self, engine: Engine, caplog: pytest.LogCaptureFixture):
+    async def test_services(self, engine: Engine, caplog: pytest.LogCaptureFixture):
         assert engine.config.app_config.COMMUNICATE_WITH_OURANOS is False
         assert engine.config.app_config.USE_DATABASE is False
-        assert engine.plugins_needed is False
+        assert engine.services_needed is False
 
         with pytest.raises(RuntimeError):
-            await engine.init_plugins()
+            await engine.init_services()
 
         engine.config.app_config.COMMUNICATE_WITH_OURANOS = True
         engine.config.app_config.USE_DATABASE = True
-        assert engine.plugins_needed is True
+        assert engine.services_needed is True
 
-        await engine.init_plugins()
-        assert "Initialising the plugins" in caplog.text
-        assert engine.plugins_initialized is True
+        await engine.init_services()
+        assert "Initialising the services" in caplog.text
+        assert engine.services_initialized is True
 
         await engine.start_database()
         await engine.start_message_broker()
-        await engine.stop_plugins()
+        await engine.stop_services()
 
         # Reset the message broker and the database
         engine.message_broker = None
