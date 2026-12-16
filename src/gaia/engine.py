@@ -72,7 +72,7 @@ class Engine(metaclass=SingletonMeta):
         self._event_handler: Events | None = None
         self._db: AsyncSQLAlchemyWrapper | None = None
         self._db_started: bool = False
-        self.plugins_initialized: bool = False
+        self.services_initialized: bool = False
         self._task: Task | None = None
         self._stop_event = Event()
         self._state: EngineState | None = None
@@ -82,8 +82,8 @@ class Engine(metaclass=SingletonMeta):
 
     async def _async_init(self) -> None:
         # Initialize the database and the message broker
-        if self.plugins_needed:
-            await self.init_plugins()
+        if self.services_needed:
+            await self.init_services()
         # Initialize the ecosystems
         await self.initialize_ecosystems()
 
@@ -106,7 +106,7 @@ class Engine(metaclass=SingletonMeta):
     async def terminate(self) -> None:
         """Clean up all engine resources.
 
-        Terminates ecosystems, stops plugins, watchdog, and background tasks.
+        Terminates ecosystems, stops services, watchdog, and background tasks.
         Must be called after stop() on a started engine.
         """
         if self._state in (EngineState.RUNNING, EngineState.PAUSED):
@@ -114,9 +114,9 @@ class Engine(metaclass=SingletonMeta):
         self.logger.info("Terminating Gaia ...")
         # Terminate the ecosystems
         await self.terminate_ecosystems()
-        # Stop plugins
-        if self.plugins_initialized:
-            await self.stop_plugins()
+        # Stop services
+        if self.services_initialized:
+            await self.stop_services()
         # Stop background tasks (scheduler.running is an APScheduler property)
         if self.scheduler.running:
             self.stop_background_tasks()
@@ -132,7 +132,7 @@ class Engine(metaclass=SingletonMeta):
         self.logger.info("Gaia terminated.")
 
     @property
-    def plugins_needed(self) -> bool:
+    def services_needed(self) -> bool:
         return (
             self.config.app_config.USE_DATABASE
             or self.config.app_config.COMMUNICATE_WITH_OURANOS
@@ -344,24 +344,24 @@ class Engine(metaclass=SingletonMeta):
         self._db = value
 
     # ---------------------------------------------------------------------------
-    #   Plugins management
+    #   Services management
     # ---------------------------------------------------------------------------
-    async def init_plugins(self) -> None:
-        if not self.plugins_needed:
+    async def init_services(self) -> None:
+        if not self.services_needed:
             raise RuntimeError(
-                "Cannot initialize the plugins if neither the database, nor the "
+                "Cannot initialize the services if neither the database, nor the "
                 "event dispatcher is used."
             )
-        self.logger.info("Initialising the plugins.")
+        self.logger.info("Initialising the services.")
         # Database
         if self.use_db:
             await self.init_database()
         if self.use_message_broker:
             await self.init_message_broker()
-        self.plugins_initialized = True
+        self.services_initialized = True
 
-    async def stop_plugins(self) -> None:
-        self.logger.info("Stopping the plugins.")
+    async def stop_services(self) -> None:
+        self.logger.info("Stopping the services.")
         if self.use_message_broker and self.message_broker_started:
             await self.stop_message_broker()
         if self.use_db and self.db_started:
@@ -456,7 +456,7 @@ class Engine(metaclass=SingletonMeta):
         The Engine background tasks are:
             - The loop managing the ecosystems.
             - The EngineConfig config files watchdog.
-            - The plugins (the database and event broker if enabled)
+            - The services (the database and event broker if enabled)
         """
         return self._state == EngineState.RUNNING
 
@@ -754,10 +754,10 @@ class Engine(metaclass=SingletonMeta):
         if self.terminated:
             raise RuntimeError("Cannot restart a terminated engine.")
         self.logger.info("Starting Gaia ...")
-        if self.plugins_needed and not self.plugins_initialized:
+        if self.services_needed and not self.services_initialized:
             raise RuntimeError(
-                "Some plugins are needed but have not been initialized. Please "
-                "use the 'init_plugins()' method to start them."
+                "Some services are needed but have not been initialized. Please "
+                "use the 'init_services()' method to start them."
             )
         # Load the ecosystem configs into memory and start the watchdog
         await self.config.initialize_configs()
