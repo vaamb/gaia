@@ -2,11 +2,18 @@ from __future__ import annotations
 
 from asyncio import sleep
 from collections import deque
+import os
+import tempfile
 from typing import AsyncIterator, TypedDict
 
 import pytest
 
 from dispatcher import AsyncDispatcher
+
+from gaia.config import BaseConfig, GaiaConfigHelper
+from gaia.utils import get_yaml
+
+from .data import engine_uid
 
 
 class EmitDict(TypedDict):
@@ -14,6 +21,43 @@ class EmitDict(TypedDict):
     data: dict | list | str | tuple | None
     room: str
     namespace: str
+
+
+def create_config_dir(ecosystems_info: dict) -> str:
+    """Create a temporary Gaia directory holding the given ecosystems config.
+    The caller removes it."""
+    config_dir = tempfile.mkdtemp(prefix="gaia-")
+    os.mkdir(os.path.join(config_dir, ".cache"))
+    with open(os.path.join(config_dir, "ecosystems.cfg"), "w") as file:
+        get_yaml().dump(ecosystems_info, file)
+    return config_dir
+
+
+def set_testing_config(config_dir: str) -> None:
+    """Set the config used by the tests and by the payload snapshots dump."""
+    class Config(BaseConfig):
+        TESTING = True
+        LOG_TO_STDOUT = False
+        VIRTUALIZATION = True
+        DIR = config_dir
+        ENGINE_UID = engine_uid
+        AGGREGATOR_COMMUNICATION_URL = "memory:///"
+        CONFIG_WATCHER_PERIOD = 100
+        INITIALIZATION_DATA_DELAY = 0.0
+
+        @property
+        def SQLALCHEMY_DATABASE_URI(self):
+            return "sqlite+aiosqlite://"
+
+        # Make sure routines are only called on purpose
+        SENSORS_LOOP_PERIOD = 25.0
+        CLIMATE_LOOP_PERIOD = 25.0
+        LIGHT_LOOP_PERIOD = 25.0
+        PICTURE_TAKING_PERIOD = 25.0
+        PICTURE_SENDING_PERIOD = 25.0
+        PICTURE_SIZE = (42, 21)
+
+    GaiaConfigHelper.set_config(Config)
 
 
 def with_hardware(hardware_dict: dict) -> pytest.MarkDecorator:
