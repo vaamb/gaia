@@ -130,11 +130,11 @@ async def dump() -> None:
             events = Events(engine)
             gaia_contract = engine.config.app_config.GAIA_CONTRACT
             for payload_name in ECOSYSTEMS_INFO_PAYLOADS:
-                payload = generate_payload(events, payload_name)
-                normalized = normalize_payload(payload_name, payload)
-                validate_payload(payload_name, normalized)
+                raw_payload = generate_payload(events, payload_name)
+                payload = normalize_payload(payload_name, raw_payload)
+                validate_payload(payload_name, payload)
                 snapshot_path = get_snapshot_path(payload_name)
-                dump_payload(payload_name, normalized, gaia_contract, snapshot_path)
+                dump_payload(payload_name, payload, gaia_contract, snapshot_path)
                 print(f"Dumped '{payload_name}' to {snapshot_path}")
         finally:
             await ecosystem.terminate_hardware()
