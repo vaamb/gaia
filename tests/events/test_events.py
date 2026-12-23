@@ -265,11 +265,6 @@ class TestOnEvent:
             assert gv.ManagementFlags[management]
             assert value is False
 
-        """Chaos parameters payload"""
-        payload = responses.popleft()
-        assert payload["event"] == "chaos_parameters"
-        assert get_uid(payload) == test_data.ecosystem_uid
-
         """Nycthemeral data payload"""
         payload = responses.popleft()
         assert payload["event"] == "nycthemeral_info"
@@ -278,6 +273,26 @@ class TestOnEvent:
         assert data["lighting"] == test_data.lighting_method
         assert data["day"] == test_data.lighting_start
         assert data["night"] == test_data.lighting_stop
+
+        """Hardware payload"""
+        payload = responses.popleft()
+        assert payload["event"] == "hardware"
+        assert get_uid(payload) == test_data.ecosystem_uid
+        # The only injected hardware parametrized is the light switch
+        data = get_data(payload)
+        assert len(data) == 1
+        h: gv.HardwareConfigDict = data[0]
+        assert h["uid"] in test_data.IO_dict.keys()
+        assert h["name"] == test_data.light_info["name"]
+        assert h["address"] == test_data.light_info["address"]
+        assert h["model"] == test_data.light_info["model"]
+        assert h["type"] == test_data.light_info["type"]
+        assert h["level"] == test_data.light_info["level"]
+
+        """Chaos parameters payload"""
+        payload = responses.popleft()
+        assert payload["event"] == "chaos_parameters"
+        assert get_uid(payload) == test_data.ecosystem_uid
 
         """Climate payload"""
         def get_climate_cfg(
@@ -325,21 +340,6 @@ class TestOnEvent:
         assert get_uid(payload) == test_data.ecosystem_uid
         data = get_data(payload)
         assert data[0] == {**test_data.rain_cfg, "parameter": "rain"}
-
-        """Hardware payload"""
-        payload = responses.popleft()
-        assert payload["event"] == "hardware"
-        assert get_uid(payload) == test_data.ecosystem_uid
-        # The only injected hardware parametrized is the light switch
-        data = get_data(payload)
-        assert len(data) == 1
-        h: gv.HardwareConfigDict = data[0]
-        assert h["uid"] in test_data.IO_dict.keys()
-        assert h["name"] == test_data.light_info["name"]
-        assert h["address"] == test_data.light_info["address"]
-        assert h["model"] == test_data.light_info["model"]
-        assert h["type"] == test_data.light_info["type"]
-        assert h["level"] == test_data.light_info["level"]
 
         """Plants payload"""
         payload = responses.popleft()

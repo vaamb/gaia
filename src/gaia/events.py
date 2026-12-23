@@ -13,7 +13,7 @@ import logging
 import sys
 from time import monotonic
 import typing as t
-from typing import Callable, cast, Iterator, Literal, NamedTuple, Type, TypeVar
+from typing import Callable, cast, Iterator, Literal, NamedTuple, TypeVar
 from uuid import UUID
 
 from pydantic import RootModel, ValidationError
@@ -58,11 +58,25 @@ PayloadName = Literal[
 
 
 ENGINE_PAYLOADS: frozenset[PayloadName] = frozenset({"places_list"})
+ECOSYSTEMS_INFO_PAYLOADS: tuple[PayloadName, ...] = (
+    "places_list",
+    "base_info",
+    "management",
+    "nycthemeral_info",
+    # hardware needs to be sent before climate, weather and plants as they all refer
+    #  to it
+    "hardware",
+    "chaos_parameters",
+    "climate",
+    "weather",
+    "plants",
+    "actuators_data",
+)
 HEARTBEAT_TIMEOUT: float = 30.0
 PING_INTERVAL: float = 15.0
 
 
-payload_classes_dict: dict[PayloadName, Type[gv.EcosystemPayload]] = {
+payload_classes_dict: dict[PayloadName, type[gv.EcosystemPayload]] = {
     "actuators_data": gv.ActuatorsDataPayload,
     "base_info": gv.BaseInfoConfigPayload,
     "chaos_parameters": gv.ChaosParametersPayload,
@@ -138,7 +152,7 @@ crud_links_dict: dict[CrudEventName, CrudLinks] = {
 }
 
 
-def validate_payload(model_cls: Type[gv.BaseModel] | Type[RootModel]):
+def validate_payload(model_cls: type[gv.BaseModel] | type[RootModel]):
     """Decorator which validate and parse data payload before calling the event
     and the remaining decorators"""
     def decorator(func: Callable):
@@ -350,17 +364,9 @@ class Events(AsyncEventHandler):
             self,
             ecosystem_uids: str | list[str] | None = None,
     ) -> None:
-        await self.send_payload("places_list")
         uids = self.filter_uids(ecosystem_uids)
-        await self.send_payload("base_info", uids)
-        await self.send_payload("management", uids)
-        await self.send_payload("chaos_parameters", uids)
-        await self.send_payload("nycthemeral_info", uids)
-        await self.send_payload("climate", uids)
-        await self.send_payload("weather", uids)
-        await self.send_payload("hardware", uids)
-        await self.send_payload("plants", uids)
-        await self.send_payload("actuators_data", uids)
+        for payload_name in ECOSYSTEMS_INFO_PAYLOADS:
+            await self.send_payload(payload_name, uids)
 
     # ---------------------------------------------------------------------------
     #   Events for connection and initial handshake

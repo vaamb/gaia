@@ -97,6 +97,8 @@ _Contracts: gaia ↔ ouranos-core v2_
   free the term for an upcoming plugin system. `Engine.plugins_needed`,
   `plugins_initialized`, `init_plugins()` and `stop_plugins()` are renamed
   `services_needed`, `services_initialized`, `init_services()` and `stop_services()` (#558)
+- `Events.send_ecosystems_info()` now sends the hardware before the climate and weather, as
+  both refer to its groups. The nycthemeral info is also sent before the chaos parameters
 
 ### Removed
 - `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and
@@ -109,6 +111,12 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Tests for `gv.DEFAULT` in `ecosystems.cfg`: left out of the saved file while `None` is
   kept, old `linked_actuators` / `linked_actuator` keys flattened at load, and the
   `<DEFAULT>` YAML token read back as `gv.DEFAULT` (#555)
+- Snapshots of the payloads sent by `Events.send_ecosystems_info()` are committed in
+  `tests/contract`, as Ouranos receives them. `uv run python -m tests.contract.snapshots`
+  rewrites them, and `tests/events/test_payload_snapshots.py` fails as long as they differ
+  from what Gaia sends, so a payload change shows up as a diff to review before bumping
+  `GAIA_CONTRACT`. The list of payloads sent is now `gaia.events.ECOSYSTEMS_INFO_PAYLOADS`.
+  The testing config is now built by `tests.utils.set_testing_config()`
 
 ### Fixed
 - An ecosystem failing to set up, start, stop or refresh no longer aborts the engine's

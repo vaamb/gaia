@@ -1,9 +1,7 @@
 from asyncio import Event, Lock, sleep
 from copy import deepcopy
 import gc
-import os
 import shutil
-import tempfile
 from time import monotonic
 from typing import AsyncGenerator, Generator, TypeVar
 
@@ -11,16 +9,17 @@ import pytest
 import pytest_asyncio
 
 from gaia.actuator_handler import ActuatorHandler
-from gaia.config import BaseConfig, EcosystemConfig, EngineConfig, GaiaConfigHelper
+from gaia.config import EcosystemConfig, EngineConfig
 from gaia.ecosystem import Ecosystem
 from gaia.engine import Engine
 from gaia.events import Events
 from gaia.hardware.abc import _MetaHardware, WebSocketHardwareManager
-from gaia.utils import get_yaml, SingletonMeta
+from gaia.utils import SingletonMeta
 from gaia.virtual import VirtualWorld, VirtualEcosystem
 
-from .data import ecosystem_uid, engine_uid, get_ecosystem_info
-from .utils import MockDispatcher, yield_control
+from tests.data import ecosystem_uid, get_ecosystem_info
+from tests.utils import (
+    create_config_dir, MockDispatcher, set_testing_config, yield_control)
 
 
 T = TypeVar("T")
@@ -31,12 +30,7 @@ AsyncYieldFixture = AsyncGenerator[T, None]
 
 @pytest.fixture(scope="session")
 def temp_dir() -> YieldFixture[str]:
-    yaml = get_yaml()
-    temp_dir = tempfile.mkdtemp(prefix="gaia-")
-    os.mkdir(os.path.join(temp_dir, ".cache"))
-    ecosystem_info = get_ecosystem_info()
-    with open(os.path.join(temp_dir, "ecosystems.cfg"), "w") as file:
-        yaml.dump(ecosystem_info, file)
+    temp_dir = create_config_dir(get_ecosystem_info())
 
     yield temp_dir
 
@@ -45,29 +39,7 @@ def temp_dir() -> YieldFixture[str]:
 
 @pytest.fixture(scope="session")
 def testing_cfg(temp_dir) -> None:
-    class Config(BaseConfig):
-        TESTING = True
-        LOG_TO_STDOUT = False
-        VIRTUALIZATION = True
-        DIR = temp_dir
-        ENGINE_UID = engine_uid
-        AGGREGATOR_COMMUNICATION_URL = "memory:///"
-        CONFIG_WATCHER_PERIOD = 100
-        INITIALIZATION_DATA_DELAY = 0.0
-
-        @property
-        def SQLALCHEMY_DATABASE_URI(self):
-            return "sqlite+aiosqlite://"
-
-        # Make sure routines are only called on purpose
-        SENSORS_LOOP_PERIOD = 25.0
-        CLIMATE_LOOP_PERIOD = 25.0
-        LIGHT_LOOP_PERIOD = 25.0
-        PICTURE_TAKING_PERIOD = 25.0
-        PICTURE_SENDING_PERIOD = 25.0
-        PICTURE_SIZE = (42, 21)
-
-    GaiaConfigHelper.set_config(Config)
+    set_testing_config(temp_dir)
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
