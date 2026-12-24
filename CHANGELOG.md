@@ -6,12 +6,42 @@
 _Contracts: gaia ↔ ouranos-core v2_
 
 ### Added
+- Climate and weather parameters can now have any name (lowercase letters, digits and `_`)
+  rather than being picked from a closed list, and Climate regulates every configured
+  parameter but `light`, provided it is measured and has an actuator. Unknown names in get,
+  update and delete requests get a "did you mean" hint (#532)
+- `gaia.hardware.get_hardware_specs()` and its `dump-hardware-specs` command list the
+  hardware models available with their interface and capabilities (#500)
 - Two weather parameters using the same actuator group are now reported with a warning,
   when loading `ecosystems.cfg` and when setting a weather parameter, as their events
   must not overlap. The config is still accepted: comparing cron patterns is left to the
-  user. New `EcosystemConfig.check_weather_actuator_conflict()`
+  user. New `EcosystemConfig.check_weather_actuator_conflict()` (#538)
 
 ### Changed
+- **Configs that used to load may now be refused**: an actuator group can only serve one
+  climate parameter and direction, and a hardware can only belong to one group with such a
+  role, as two PIDs would otherwise fight over the same actuators. Checked when loading
+  `ecosystems.cfg` and when setting a climate parameter or a hardware (#534)
+- A climate parameter that no sensor measures, or without any hardware in its actuator
+  groups, is reported with a warning rather than refused, so parameters, sensors and
+  actuators can be added in any order (#534, #536)
+- **Weather events now use the default actuator groups `rainer` (rain), `fogger` (fog) and
+  `fan` (wind gust)** when they have no linked actuator, instead of a group named after the
+  event (#531)
+- `Ecosystem.turn_actuator()` takes an `actuator_group`, and the `turn_light` event is
+  deprecated in favour of `turn_actuator` (#547)
+- The master `pyproject.toml`, in the installation directory, is now generated once and is
+  the source of truth for the environment: updates no longer overwrite it and sync the
+  environment to it exactly, so packages it doesn't declare are removed. Existing
+  installations are migrated by the update script (#513)
+- The virtual environment uses the system Python and its site packages, so packages only
+  available through `apt`, like `picamera2`, can be imported (#484, #516)
+- `logs/gaia.log` is now rotated weekly, keeping 4 backups, rather than by size (#482)
+- The `camera` extra now installs `opencv-python-headless` instead of `opencv-python` (#492)
+- **The chaos `intensity` is now what is added to the targets at the peak of a chaotic event**
+  (`0.2` for +20 %) rather than the peak factor itself (`1.2`) (#525)
+- `gaia.config.from_files` is split into `engine_config`, `ecosystem_config`, `models` and
+  `helpers` (#526)
 - `logs/stdout` no longer grows for as long as Gaia runs: when started in the background,
   its output goes through `scripts/utils/ring_log.sh`, which keeps only the last 20 lines.
   The full logs remain available in the rotated `logs/gaia.log`. `gaia stdout` now redraws
@@ -99,12 +129,16 @@ _Contracts: gaia ↔ ouranos-core v2_
   `services_needed`, `services_initialized`, `init_services()` and `stop_services()` (#558)
 - `Events.send_ecosystems_info()` now sends the hardware before the climate and weather, as
   both refer to its groups. The nycthemeral info is also sent before the chaos parameters
+  (#559)
 
 ### Removed
 - `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and
   absent keys are already handled by the typed update kwargs (#555)
 
 ### Development
+- Tests: shorter sleeps (#503), readable ids for the tests parametrized by hardware (#504), a
+  `websocket_manager` fixture (#506), warnings treated as errors (#507) and a fix for a flaky
+  leaked-hardware check (#544). The scripts have their own GitHub workflow (#514)
 - Sandbox script (`scripts/utils/sandbox.sh`) to run the install and update
   scripts in an isolated throwaway environment, leaving the real install,
   `~/.profile` and systemd untouched (#476)
@@ -116,9 +150,47 @@ _Contracts: gaia ↔ ouranos-core v2_
   rewrites them, and `tests/events/test_payload_snapshots.py` fails as long as they differ
   from what Gaia sends, so a payload change shows up as a diff to review before bumping
   `GAIA_CONTRACT`. The list of payloads sent is now `gaia.events.ECOSYSTEMS_INFO_PAYLOADS`.
-  The testing config is now built by `tests.utils.set_testing_config()`
+  The testing config is now built by `tests.utils.set_testing_config()` (#559)
 
 ### Fixed
+- Weather events no longer leave their actuator on, in manual mode, when the subroutine is
+  stopped or when the event is triggered again while still running. Stopping now restores
+  the state from before the event, and a new trigger extends the event (#561)
+- Actuator states logged in the database, and those buffered for Ouranos, now have their
+  actuator group and level. The group was the numeric value of the hardware type and the
+  level was always empty (#560)
+- Lighting hours: the `fixed` span and lighting methods are now respected even when sun
+  times are available (#479), `elongate` works during polar nights (#530), and `mimic`
+  borrows the day length of its target on local hours, rather than its sun times converted
+  to the local time zone (#529)
+- A refused nycthemeral cycle update is no longer partially applied (#528)
+- Light no longer fails when none of its sensors answers (#509), and turns its actuators off
+  when it stops (#515)
+- A sensor failing to answer no longer discards the readings of all the others (#512)
+- Climate no longer treats an average of `0` as missing data (#522), nor counts an empty
+  reading as two misses (#510), either of which could stop it. It also handles parameters
+  added after it started (#535)
+- Alarms for values over the limit are no longer always `critical` (#502)
+- The TVOC level of `ENS160` is given in `ppb` rather than `ppm` (#501, #508)
+- Actuators that failed to switch are now retried, with an increasing delay, until they
+  reach the wanted state (#523)
+- A stopped ecosystem can be started again: its hardware is now released when it stops (#490)
+- A hardware that failed to mount is given a new chance once its config changes, rather than
+  being ignored until restart (#491)
+- Deactivating a mounted hardware no longer makes the refresh treat it as outdated on top of
+  removing it (#518)
+- Health turns the lights back to their previous state even if taking a picture fails (#511),
+  and Pictures compares pictures of the same dimension as their background (#485)
+- Several ecosystems can use the same weather parameter: their scheduled jobs shared the
+  same id (#521)
+- CRUD requests: an ecosystem can be disabled (`status: False` was ignored) (#517), changes
+  to places are saved (#520), and the config can't be saved or reloaded halfway through a
+  change (#524)
+- Chaos no longer has an effect outside of its time window, whose dates now follow the local
+  time (#525)
+- The engine no longer refreshes the ecosystems one last time while stopping (#519)
+- The start and stop scripts recognise an instance that is still starting up, and no longer
+  mistake a recycled PID for Gaia (#474)
 - An ecosystem failing to set up, start, stop or refresh no longer aborts the engine's
   management of the other ecosystems: the failure is logged and the engine moves on to the
   next one. `Engine.stop()` now completes (stopping the watchdog and saving the configs) even
@@ -130,7 +202,7 @@ _Contracts: gaia ↔ ouranos-core v2_
 - The initialization data sent to Ouranos could reflect the config rather than the actual
   state (e.g. actuators not yet set up), as the message broker was started before the
   ecosystems. `Engine.start()` now starts the database, sets up and starts the ecosystems,
-  then connects to the message broker (#446)
+  then connects to the message broker (#546)
 - `Engine.terminate()` now stops the config files watchdog, which kept running when
   `Engine.start()` failed after starting it (#499)
 - The `Pictures` subroutine now checks its camera dependencies when computing whether it
@@ -165,7 +237,7 @@ _Contracts: gaia ↔ ouranos-core v2_
   (#541)
 - Sensor alarms now apply to the measure a climate parameter is regulated on. The limits
   were looked up by parameter name, so a parameter with a `linked_measure` (e.g.
-  `humidity` → `absolute_humidity`) never raised its alarm (#TODO)
+  `humidity` → `absolute_humidity`) never raised its alarm (#556)
 
 ---
 
