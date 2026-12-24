@@ -704,11 +704,12 @@ class ActuatorHandler:
                 db_model(
                     ecosystem_uid=self.ecosystem.uid,
                     type=gv.HardwareType.actuator,
+                    group=data.group,
                     timestamp=data.timestamp,
                     active=data.active,
                     mode=data.mode,
                     status=data.status,
-                    level=None,
+                    level=data.level,
                 )
             )
             await session.commit()
