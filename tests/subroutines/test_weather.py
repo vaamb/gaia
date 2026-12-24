@@ -5,7 +5,7 @@ import pytest
 import gaia_validators as gv
 
 from gaia import Ecosystem
-from gaia.actuator_handler import Timer
+from gaia.actuator_handler import ActuatorHandler, Timer
 from gaia.subroutines.weather import Weather
 
 from tests import data as test_data
@@ -221,6 +221,113 @@ class TestWeatherSubroutine:
         assert actuator_handler.level == 0.0
 
         await weather_subroutine._inactivate_actuator_handler("rain")
+
+    @staticmethod
+    async def _start_event(weather_subroutine: Weather, duration: float) -> ActuatorHandler:
+        weather_subroutine.enable()
+        await weather_subroutine.start()
+        actuator_handler = weather_subroutine.get_actuator_handler("rainer")
+        job = weather_subroutine._create_job_func("rain", actuator_handler, duration, 30.0)
+        await job()
+        assert actuator_handler.mode is gv.ActuatorMode.manual
+        assert actuator_handler.status is True
+        return actuator_handler
+
+    async def test_refresh_during_event(
+            self,
+            ecosystem: Ecosystem,
+            weather_subroutine: Weather,
+    ):
+        actuator_handler = await self._start_event(weather_subroutine, 0.2)
+
+        # An unrelated config change shouldn't interrupt the event ...
+        ecosystem.config.update_climate_parameter("temperature", day=30.0)
+        await ecosystem.refresh()
+
+        assert actuator_handler.mode is gv.ActuatorMode.manual
+        assert actuator_handler.status is True
+
+        # ... nor prevent it from ending
+        await asyncio.sleep(0.3)
+
+        assert actuator_handler.mode is gv.ActuatorMode.automatic
+        assert actuator_handler.status is False
+        assert not weather_subroutine._timers
+        assert not weather_subroutine._pre_event_states
+
+    @pytest.mark.parametrize("manual", [False, True], ids=["automatic", "manual"])
+    async def test_stop_during_event(
+            self,
+            ecosystem: Ecosystem,
+            weather_subroutine: Weather,
+            manual: bool,
+    ):
+        actuator_handler = ecosystem.actuator_hub.get_handler("rainer")
+        if manual:
+            # Turned on by the user before the event, it should stay so
+            async with actuator_handler.update_status_transaction(activation=True):
+                await actuator_handler.turn_to(gv.ActuatorModePayload.on, 60.0)
+        await self._start_event(weather_subroutine, 60.0)
+
+        await weather_subroutine.stop()
+
+        assert not actuator_handler.active
+        assert not weather_subroutine._timers
+        assert not weather_subroutine._pre_event_states
+        hardware = ecosystem.hardware[test_data.humidifier_uid]
+        assert await hardware.get_status() is manual
+        assert actuator_handler.status is manual
+        if manual:
+            assert actuator_handler.mode is gv.ActuatorMode.manual
+            assert actuator_handler.level == 60.0
+        else:
+            assert actuator_handler.mode is gv.ActuatorMode.automatic
+
+    async def test_relink_during_event(
+            self,
+            ecosystem: Ecosystem,
+            weather_subroutine: Weather,
+    ):
+        rainer_handler = await self._start_event(weather_subroutine, 60.0)
+
+        ecosystem.config.update_weather_parameter("rain", linked_actuator_group="fogger")
+        await weather_subroutine.refresh()
+
+        assert not rainer_handler.active
+        assert rainer_handler.mode is gv.ActuatorMode.automatic
+        assert rainer_handler.status is False
+        assert not weather_subroutine._timers
+
+    async def test_hardware_removed_during_event(
+            self,
+            ecosystem: Ecosystem,
+            weather_subroutine: Weather,
+    ):
+        actuator_handler = await self._start_event(weather_subroutine, 60.0)
+
+        ecosystem.config.delete_hardware(test_data.humidifier_uid)
+        await ecosystem.refresh()
+
+        assert not actuator_handler.active
+        assert not weather_subroutine._timers
+        assert not weather_subroutine._pre_event_states
+
+    async def test_event_triggered_again_while_running(self, weather_subroutine: Weather):
+        actuator_handler = await self._start_event(weather_subroutine, 0.2)
+        first_timer = weather_subroutine._timers["rain"]
+
+        # The event is extended ...
+        job = weather_subroutine._create_job_func("rain", actuator_handler, 0.3, 50.0)
+        await job()
+        assert weather_subroutine._timers["rain"] is not first_timer
+        await asyncio.sleep(0.25)  # The first event would be over
+        assert actuator_handler.status is True
+        assert actuator_handler.level == 50.0
+
+        # ... and restores the state from before the first trigger
+        await asyncio.sleep(0.15)
+        assert actuator_handler.mode is gv.ActuatorMode.automatic
+        assert actuator_handler.status is False
 
     async def test_add_job(self, weather_subroutine: Weather):
         # Setup
