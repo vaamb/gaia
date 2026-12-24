@@ -12,10 +12,12 @@ from sqlalchemy_wrapper import AsyncSQLAlchemyWrapper
 
 from gaia import Ecosystem, EngineConfig, Engine
 from gaia.database import db as gaia_db
-from gaia.database.models import SensorBuffer, SensorRecord
+from gaia.database.models import (
+    ActuatorBuffer, ActuatorRecord, SensorBuffer, SensorRecord)
 from gaia.database.routines import log_sensors_data
 
 from tests import data as test_data
+from tests.utils import with_hardware
 
 
 def generate_sensor_data(timestamp: datetime | None = None) -> dict:
@@ -137,3 +139,29 @@ async def test_log_sensors_data(
 
     # Restore the previous state
     ecosystem.config.set_management("database", db_management)
+
+
+@pytest.mark.asyncio
+@with_hardware({test_data.humidifier_uid: test_data.humidifier_info})
+@pytest.mark.parametrize("db_model", [ActuatorRecord, ActuatorBuffer])
+async def test_log_actuator_state(
+        db: AsyncSQLAlchemyWrapper,
+        engine_with_db: Engine,
+        ecosystem: Ecosystem,
+        db_model: type[ActuatorRecord] | type[ActuatorBuffer],
+):
+    actuator_handler = ecosystem.actuator_hub.get_handler("rainer")
+    async with actuator_handler.update_status_transaction(activation=True):
+        await actuator_handler.turn_to(gv.ActuatorModePayload.on, 42.0)
+    record = actuator_handler.as_record(datetime.now(timezone.utc))
+
+    await actuator_handler._log_actuator_state(record, db_model)
+
+    async with db.scoped_session() as session:
+        stmt = select(db_model).where(db_model.timestamp == record.timestamp)
+        from_db = (await session.execute(stmt)).scalars().one()
+        # The type is now `actuator` for all the actuators
+        assert from_db.group == "rainer"
+        assert from_db.level == 42.0
+        assert from_db.status is True
+        assert from_db.mode is gv.ActuatorMode.manual
