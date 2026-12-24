@@ -1,5 +1,4 @@
-from functools import partial
-from typing import Any, Callable, Coroutine, Mapping
+from typing import Any, Callable, Coroutine, Mapping, NamedTuple
 
 from apscheduler.triggers.cron import CronTrigger
 
@@ -10,13 +9,21 @@ from gaia.hardware.abc import Actuator
 from gaia.subroutines.template import SubroutineTemplate
 
 
+class PreEventState(NamedTuple):
+    status: bool
+    level: float
+    mode: gv.ActuatorMode
+
+
 class Weather(SubroutineTemplate[Actuator]):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         # Routine parameters
         self._active_parameters: dict[gv.WeatherParameter, str] = {}
         self._jobs: set[gv.WeatherParameter] = set()
+        # Timers of the running events, and states to restore
         self._timers: dict[str, Timer] = {}
+        self._pre_event_states: dict[str, PreEventState] = {}
 
     async def _routine(self) -> None:
         # Weather uses multiple cron-scheduled jobs rather than a single routine
@@ -45,8 +52,7 @@ class Weather(SubroutineTemplate[Actuator]):
         # Close all jobs
         for weather_parameter in [*self._jobs]:
             await self._remove_job(weather_parameter)
-        self._timers = {}
-        # Deactivate activated actuator handlers
+        # Deactivate activated actuator handlers, ending the running events
         for weather_parameter in [*self._active_parameters]:
             await self._inactivate_actuator_handler(weather_parameter)
 
@@ -59,7 +65,9 @@ class Weather(SubroutineTemplate[Actuator]):
         }
 
     async def _refresh(self) -> None:
-        # Remove all jobs to make sure they will be updated if they changed
+        # Remove all jobs to make sure they will be updated if they changed.
+        #  Running events will get restored from their current state, unless
+        #  their actuator handler is deactivated
         for weather_parameter in [*self._jobs]:
             await self._remove_job(weather_parameter)
         # Activate and deactivate actuator handlers if required
@@ -121,10 +129,42 @@ class Weather(SubroutineTemplate[Actuator]):
         actuator_group = self._active_parameters[weather_parameter]
         actuator_handler = self.get_actuator_handler(actuator_group)
         async with actuator_handler.update_status_transaction(activation=True):
-            if actuator_handler.mode is gv.ActuatorMode.automatic:
+            # Nothing will end a running event once the handler is deactivated
+            pre_event_state = self._pop_event(weather_parameter)
+            if (
+                    pre_event_state is not None
+                    and pre_event_state.mode is gv.ActuatorMode.manual
+                    and actuator_handler.get_linked_actuators()
+            ):
+                await self._restore_state(actuator_handler, pre_event_state)
+            elif (
+                    pre_event_state is not None
+                    or actuator_handler.mode is gv.ActuatorMode.automatic
+            ):
                 await actuator_handler.reset()
             actuator_handler.deactivate()
         del self._active_parameters[weather_parameter]
+
+    def _pop_event(self, job_name: str, cancel: bool = True) -> PreEventState | None:
+        """Cancel a running event and return the state it should restore, if any"""
+        timer = self._timers.pop(job_name, None)
+        if timer is not None and cancel:
+            timer.cancel()
+        return self._pre_event_states.pop(job_name, None)
+
+    @staticmethod
+    async def _restore_state(
+            actuator_handler: ActuatorHandler,
+            state: PreEventState,
+    ) -> None:
+        if state.mode is gv.ActuatorMode.automatic:
+            # Going back to automatic mode will apply the latest automatic
+            #  target requested by climate subroutine
+            await actuator_handler.set_mode(state.mode)
+        else:
+            await actuator_handler.set_status(state.status)
+            await actuator_handler.set_level(state.level)
+            await actuator_handler.set_mode(state.mode)
 
     def _create_job_func(
             self,
@@ -133,36 +173,38 @@ class Weather(SubroutineTemplate[Actuator]):
             duration: float,
             level: float,
     ) -> Callable[[], Coroutine[Any, Any, None]]:
-        async def delayed_restoration(status, level, mode) -> None:
-            self.logger.debug(
-                f"Job for `{job_name}` weather event is over. Restoring actuator "
-                f"handler to {status} {level} {mode}")
+        async def end_event() -> None:
             async with actuator_handler.update_status_transaction():
-                if mode is gv.ActuatorMode.automatic:
-                    # Going back to automatic mode will apply the latest automatic
-                    #  target requested by climate
-                    await actuator_handler.set_mode(mode)
-                else:
-                    await actuator_handler.set_status(status)
-                    await actuator_handler.set_level(level)
-                    await actuator_handler.set_mode(mode)
-            del self._timers[job_name]
+                # Don't cancel the event, it would cancel the timer running this
+                #  very function
+                state = self._pop_event(job_name, cancel=False)
+                assert state is not None
+                self.logger.debug(
+                    f"Job for `{job_name}` weather event is over. Restoring actuator "
+                    f"handler to {state.status} {state.level} {state.mode}")
+                await self._restore_state(actuator_handler, state)
 
         async def wrapper() -> None:
             self.logger.debug(
                 f"Activating job for `{job_name}` weather event. Turning actuator "
                 f"handler to {level}")
 
-            current_status = actuator_handler.status
-            current_level = actuator_handler.level
-            current_mode = actuator_handler.mode
-
             async with actuator_handler.update_status_transaction():
+                # If the previous event is still running, extend it and keep the
+                #  state it has to restore
+                previous_timer = self._timers.pop(job_name, None)
+                if previous_timer is not None:
+                    previous_timer.cancel()
+                if job_name not in self._pre_event_states:
+                    self._pre_event_states[job_name] = PreEventState(
+                        status=actuator_handler.status,
+                        level=actuator_handler.level,
+                        mode=actuator_handler.mode,
+                    )
                 await actuator_handler.set_status(True)
                 await actuator_handler.set_level(level)
                 await actuator_handler.set_mode(gv.ActuatorMode.manual)
-            callback = partial(delayed_restoration, current_status, current_level, current_mode)
-            self._timers[job_name] = Timer(callback, duration)
+                self._timers[job_name] = Timer(end_event, duration)
 
         return wrapper
 
@@ -195,10 +237,6 @@ class Weather(SubroutineTemplate[Actuator]):
         identifier = f"{self.ecosystem.uid}-weather_routine-{weather_parameter}"
         self.ecosystem.engine.scheduler.remove_job(identifier)
         self._jobs.remove(weather_parameter)
-        # Remove the timer if it has been set
-        if weather_parameter in self._timers:
-            self._timers[weather_parameter].cancel()
-            del self._timers[weather_parameter]
 
     def get_actuator_handler(self, actuator_group: str) -> ActuatorHandler:
         return self.ecosystem.actuator_hub.get_handler(actuator_group)
