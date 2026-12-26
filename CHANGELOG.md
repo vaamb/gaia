@@ -2,7 +2,7 @@
 
 ---
 
-## Unreleased
+## 0.12.0 — 2026-12-26
 _Contracts: gaia ↔ ouranos-core v2_
 
 ### Added
@@ -21,7 +21,7 @@ _Contracts: gaia ↔ ouranos-core v2_
 - **Configs that used to load may now be refused**: an actuator group can only serve one
   climate parameter and direction, and a hardware can only belong to one group with such a
   role, as two PIDs would otherwise fight over the same actuators. Checked when loading
-  `ecosystems.cfg` and when setting a climate parameter or a hardware (#534)
+  `ecosystems.cfg` and when setting a climate parameter or a hardware (#534, #537, #539)
 - A climate parameter that no sensor measures, or without any hardware in its actuator
   groups, is reported with a warning rather than refused, so parameters, sensors and
   actuators can be added in any order (#534, #536)
@@ -42,6 +42,13 @@ _Contracts: gaia ↔ ouranos-core v2_
   (`0.2` for +20 %) rather than the peak factor itself (`1.2`) (#525)
 - `gaia.config.from_files` is split into `engine_config`, `ecosystem_config`, `models` and
   `helpers` (#526)
+- `gaia.config.default_actuators` is renamed `gaia.config.defaults`, and its
+  `weather_to_group_mapping` is keyed by weather parameter rather than by
+  `(parameter, "increase")` (#540, #549, #550)
+- The `EcosystemConfig.managements` and `chaos_config` setters are replaced by
+  `set_managements()` and `set_chaos_config()` (#527)
+- `ActuatorHandler.reset_timer()`, `increase_countdown()` and `decrease_countdown()` no longer
+  need to be called within an `update_status_transaction()` (#543)
 - `logs/stdout` no longer grows for as long as Gaia runs: when started in the background,
   its output goes through `scripts/utils/ring_log.sh`, which keeps only the last 20 lines.
   The full logs remain available in the rotated `logs/gaia.log`. `gaia stdout` now redraws
@@ -115,14 +122,15 @@ _Contracts: gaia ↔ ouranos-core v2_
   `get_climate_config()` / `get_weather_config()`, hence the payloads sent to Ouranos,
   return the resolved groups. `DEFAULT` is left out of the saved file, and the weather
   config is now saved without its default values, like climate, hardware and plants (#555)
-- Requires a gaia-validators release with the PEP 661 sentinels: "no data" is now the
-  `gv.EMPTY` sentinel, checked by identity, instead of `gv.Empty()` / `gv.is_empty()` (#555)
+- `gaia-validators` is pinned version 0.15.0. Its PEP 661 sentinels are required: 
+  "no data" is now the `gv.EMPTY` sentinel, checked by identity, instead of 
+  `gv.Empty()` / `gv.is_empty()` (#555, #563)
 - A climate parameter's `linked_measure` now defaults to `gv.DEFAULT` (a `None` still
   loads as `DEFAULT`) and, like the actuator groups, is resolved when read:
   `get_climate_config()`, the parameter name is used by default (#556)
 - Two climate parameters regulated on the same measure are now refused, when loading
   `ecosystems.cfg` and when setting a climate parameter, as their PIDs would fight to
-  reach different targets. (#556)
+  reach different targets (#556)
 - The database and the message broker are now called "services" rather than "plugins", to
   free the term for an upcoming plugin system. `Engine.plugins_needed`,
   `plugins_initialized`, `init_plugins()` and `stop_plugins()` are renamed
@@ -132,25 +140,10 @@ _Contracts: gaia ↔ ouranos-core v2_
   (#559)
 
 ### Removed
+- `gaia.array_utils`: its functions are now part of `gaia_validators.image.SerializableImage`
+  (#477)
 - `config.helpers.remove_missing()`: nothing produced a `gv.MissingValue` any more, and
   absent keys are already handled by the typed update kwargs (#555)
-
-### Development
-- Tests: shorter sleeps (#503), readable ids for the tests parametrized by hardware (#504), a
-  `websocket_manager` fixture (#506), warnings treated as errors (#507) and a fix for a flaky
-  leaked-hardware check (#544). The scripts have their own GitHub workflow (#514)
-- Sandbox script (`scripts/utils/sandbox.sh`) to run the install and update
-  scripts in an isolated throwaway environment, leaving the real install,
-  `~/.profile` and systemd untouched (#476)
-- Tests for `gv.DEFAULT` in `ecosystems.cfg`: left out of the saved file while `None` is
-  kept, old `linked_actuators` / `linked_actuator` keys flattened at load, and the
-  `<DEFAULT>` YAML token read back as `gv.DEFAULT` (#555)
-- Snapshots of the payloads sent by `Events.send_ecosystems_info()` are committed in
-  `tests/contract`, as Ouranos receives them. `uv run python -m tests.contract.snapshots`
-  rewrites them, and `tests/events/test_payload_snapshots.py` fails as long as they differ
-  from what Gaia sends, so a payload change shows up as a diff to review before bumping
-  `GAIA_CONTRACT`. The list of payloads sent is now `gaia.events.ECOSYSTEMS_INFO_PAYLOADS`.
-  The testing config is now built by `tests.utils.set_testing_config()` (#559)
 
 ### Fixed
 - Weather events no longer leave their actuator on, in manual mode, when the subroutine is
@@ -170,6 +163,10 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Climate no longer treats an average of `0` as missing data (#522), nor counts an empty
   reading as two misses (#510), either of which could stop it. It also handles parameters
   added after it started (#535)
+- The warning about an invalid lighting or nycthemeral span method now names the right one of
+  the two (#481)
+- Mounting or unmounting a hardware no longer logs spurious warnings about the mounted hardware
+  being out of date (#496)
 - Alarms for values over the limit are no longer always `critical` (#502)
 - The TVOC level of `ENS160` is given in `ppb` rather than `ppm` (#501, #508)
 - Actuators that failed to switch are now retried, with an increasing delay, until they
@@ -215,7 +212,7 @@ _Contracts: gaia ↔ ouranos-core v2_
   that long (#505)
 - Two hardware using the same pin under different names (`BOARD_7` and `GPIO_4`) are now
   refused when loading `ecosystems.cfg`, whatever their order in the file. Addresses used
-  to be compared as written, so the conflict could go unnoticed (#532)
+  to be compared as written, so the conflict could go unnoticed (#533)
 - Climate and Light no longer overwrite the level of an actuator turned on manually: they
   set it to their PID output at every loop (#541)
 - Changing the actuator group of a climate or weather parameter, or of the light, is now
@@ -238,6 +235,29 @@ _Contracts: gaia ↔ ouranos-core v2_
 - Sensor alarms now apply to the measure a climate parameter is regulated on. The limits
   were looked up by parameter name, so a parameter with a `linked_measure` (e.g.
   `humidity` → `absolute_humidity`) never raised its alarm (#556)
+
+### Development
+- Tests: shorter sleeps (#503), readable ids for the tests parametrized by hardware (#504), a
+  `websocket_manager` fixture (#506), warnings treated as errors (#507) and a fix for a flaky
+  leaked-hardware check (#544). The scripts have their own GitHub workflow (#514)
+- Sandbox script (`scripts/utils/sandbox.sh`) to run the install and update
+  scripts in an isolated throwaway environment, leaving the real install,
+  `~/.profile` and systemd untouched (#476)
+- Tests for `gv.DEFAULT` in `ecosystems.cfg`: left out of the saved file while `None` is
+  kept, old `linked_actuators` / `linked_actuator` keys flattened at load, and the
+  `<DEFAULT>` YAML token read back as `gv.DEFAULT` (#555)
+- Snapshots of the payloads sent by `Events.send_ecosystems_info()` are committed in
+  `tests/contract`, as Ouranos receives them. `uv run python -m tests.contract.snapshots`
+  rewrites them, and `tests/events/test_payload_snapshots.py` fails as long as they differ
+  from what Gaia sends, so a payload change shows up as a diff to review before bumping
+  `GAIA_CONTRACT`. The list of payloads sent is now `gaia.events.ECOSYSTEMS_INFO_PAYLOADS`.
+  The testing config is now built by `tests.utils.set_testing_config()` (#559)
+- Internal clean-ups: database and message broker guards (#498), weather parameter typing
+  (#542) and config payloads built from the `EcosystemConfig` getters (#554)
+- `ruff` pinned to 0.15.x (#475) and `ty` bumped to 1.0.0 (#493, #548)
+- `gaia-validators` (#486, #548, #563) and `event-dispatcher` (#487) bumped
+- `AGENTS.md` (#494), a copyright notice (#489), readme badges (#488) and a tidier
+  `.gitignore` (#480)
 
 ---
 
