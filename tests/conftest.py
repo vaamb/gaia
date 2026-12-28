@@ -138,7 +138,10 @@ async def ecosystem_config(
     param = getattr(request, "param", {})
     hardware_dict = param.get("hardware")
     plants_dict = param.get("plants")
-    raw_ecosystems_dict = get_ecosystem_info(hardware_dict, plants_dict)
+    climate_dict = param.get("climate")
+    weather_dict = param.get("weather")
+    raw_ecosystems_dict = get_ecosystem_info(
+        hardware_dict, plants_dict, climate_dict, weather_dict)
     validated = engine_config._validate_ecosystems_dict(raw_ecosystems_dict)
     normalized = engine_config._normalize_ecosystems_configs(validated)
     ecosystem_dict = normalized[ecosystem_uid]

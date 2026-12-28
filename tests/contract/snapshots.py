@@ -33,6 +33,8 @@ SNAPSHOT_HARDWARE: dict[str, gv.AnonymousHardwareConfigDict] = {
 SNAPSHOT_PLANTS: dict[str, gv.AnonymousPlantConfigDict] = {
     test_data.plant_uid: test_data.plant_info,
 }
+SNAPSHOT_CLIMATE: dict[str, gv.AnonymousClimateConfigDict] = test_data.climate_cfg
+SNAPSHOT_WEATHER: dict[str, gv.AnonymousWeatherConfigDict] = test_data.weather_cfg
 
 FIXED_TIMESTAMP = "2000-01-01T00:00:00+00:00"
 
@@ -114,7 +116,8 @@ async def dump() -> None:
     """Build an engine with the testing config, and dump every payload sent by
     `Events.send_ecosystems_info()`.
     """
-    ecosystems_info = test_data.get_ecosystem_info(SNAPSHOT_HARDWARE, SNAPSHOT_PLANTS)
+    ecosystems_info = test_data.get_ecosystem_info(
+        SNAPSHOT_HARDWARE, SNAPSHOT_PLANTS, SNAPSHOT_CLIMATE, SNAPSHOT_WEATHER)
     config_dir = create_config_dir(ecosystems_info)
     try:
         set_testing_config(config_dir)
