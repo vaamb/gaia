@@ -2,6 +2,17 @@
 
 ---
 
+## Unreleased
+
+### Fixed
+- The config files and the chaos memory are written to a temporary file which then replaces
+  the former one. A power cut or an error while saving no longer leaves empty or
+  truncated files (#567)
+- An error while saving a YAML config file no longer makes all the following saves write an
+  empty file, until Gaia is restarted (#566)
+
+---
+
 ## 0.12.0 — 2026-12-26
 _Contracts: gaia ↔ ouranos-core v2_
 

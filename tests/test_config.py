@@ -2,6 +2,8 @@ from asyncio import sleep
 from copy import deepcopy
 from math import isclose
 from datetime import date, datetime, time, timedelta
+import os
+from pathlib import Path
 import random
 import re
 
@@ -11,7 +13,7 @@ import gaia_validators as gv
 from gaia_validators.utils import get_sun_times
 
 from gaia.config import ConfigType, EcosystemConfig, EngineConfig
-from gaia.config.helpers import to_dt
+from gaia.config.helpers import dump_json, dump_yaml, load_json, load_yaml, to_dt
 from gaia.config.models import ConfigValidationError
 from gaia.exceptions import HardwareNotFound, PlantNotFound, UndefinedParameter
 from gaia.subroutines import subroutine_names
@@ -26,6 +28,69 @@ hardware_dict = {
     test_data.humidifier_uid: test_data.humidifier_info,
     test_data.ws_dimmer_uid: test_data.ws_dimmer_info,
 }
+
+
+# ---------------------------------------------------------------------------
+#   Test the config files dump
+# ---------------------------------------------------------------------------
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dump, load", [(dump_json, load_json), (dump_yaml, load_yaml)])
+class TestDumpFile:
+    old = {"old": "config"}
+    new = {"new": "config", "values": [1, 2, 3]}
+
+    async def test_create(self, tmp_path: Path, dump, load):
+        path = tmp_path / "config"
+        await dump(self.new, path)
+        assert await load(path) == self.new
+        assert [*tmp_path.iterdir()] == [path]  # No temporary file left
+
+    async def test_replace(self, tmp_path: Path, dump, load):
+        path = tmp_path / "config"
+        await dump(self.old, path)
+        path.chmod(0o600)
+        await dump(self.new, path)
+        assert await load(path) == self.new
+        assert path.stat().st_mode & 0o777 == 0o600
+        assert [*tmp_path.iterdir()] == [path]
+
+    async def test_replace_symlink_target(self, tmp_path: Path, dump, load):
+        target = tmp_path / "target"
+        await dump(self.old, target)
+        link = tmp_path / "link"
+        link.symlink_to(target)
+        await dump(self.new, link)
+        assert link.is_symlink()
+        assert await load(target) == self.new
+
+    async def test_failure_serialization(self, tmp_path: Path, dump, load):
+        path = tmp_path / "config"
+        await dump(self.old, path)
+        with pytest.raises(Exception):
+            await dump({"valid": 1, "invalid": object()}, path)
+        assert await load(path) == self.old
+        assert [*tmp_path.iterdir()] == [path]
+        # A failed dump used to make all the following yaml ones write an empty file
+        await dump(self.new, path)
+        assert await load(path) == self.new
+
+    async def test_failure_write(
+            self,
+            tmp_path: Path,
+            monkeypatch: pytest.MonkeyPatch,
+            dump,
+            load,
+    ):
+        def full_disk(_fd: int) -> None:
+            raise OSError("No space left on device")
+
+        path = tmp_path / "config"
+        await dump(self.old, path)
+        monkeypatch.setattr(os, "fsync", full_disk)
+        with pytest.raises(OSError, match="No space left"):
+            await dump(self.new, path)
+        assert await load(path) == self.old
+        assert [*tmp_path.iterdir()] == [path]
 
 
 # ---------------------------------------------------------------------------

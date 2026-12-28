@@ -6,7 +6,10 @@ from contextlib import suppress
 from datetime import date, datetime, time
 from difflib import get_close_matches
 import hashlib
+from io import StringIO
+import os
 from pathlib import Path
+import shutil
 from typing import Iterable, Type, TypeVar
 
 from anyio.to_thread import run_sync
@@ -21,6 +24,28 @@ from gaia.utils import get_yaml, json
 # ---------------------------------------------------------------------------
 #   General utility functions
 # ---------------------------------------------------------------------------
+def _write_atomic(path: Path, content: str) -> None:
+    """Replace the content of a file, or leave it untouched in case of failure.
+
+    Two writes to the same path must not overlap, they share their temporary file.
+    """
+    # Replace the target of a symlink, not the symlink itself
+    path = path.resolve()
+    # Must be in the same directory: a file can't be renamed across file systems
+    tmp_path = path.with_name(f"{path.name}.tmp")
+    try:
+        with open(tmp_path, "w") as file:
+            file.write(content)
+            # Make sure the content is on the disk before the renaming is
+            file.flush()
+            os.fsync(file.fileno())
+        if path.exists():
+            shutil.copymode(path, tmp_path)
+        os.replace(tmp_path, path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
 async def load_json(path: Path) -> dict:
     def load_json_sync() -> dict:
         with open(path, "r") as file:
@@ -32,8 +57,7 @@ async def load_json(path: Path) -> dict:
 
 async def dump_json(data: dict, path: Path) -> None:
     def dump_json_sync() -> None:
-        with open(path, "w") as file:
-            file.write(json.dumps(data))
+        _write_atomic(path, json.dumps(data))
 
     return await run_sync(dump_json_sync)
 
@@ -53,8 +77,9 @@ async def dump_yaml(data: dict, path: Path) -> None:
     yaml = get_yaml()
 
     def dump_yaml_sync() -> None:
-        with open(path, "w") as file:
-            yaml.dump(data, file)
+        stream = StringIO()
+        yaml.dump(data, stream)
+        _write_atomic(path, stream.getvalue())
 
     await run_sync(dump_yaml_sync)
 
