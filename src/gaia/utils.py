@@ -21,10 +21,8 @@ import gaia_validators as gv
 
 remote_address = "1.1.1.1"
 
-_yaml: ruamel.yaml.YAML | None = None
 
-
-def _get_yaml() -> ruamel.yaml.YAML:
+def get_yaml() -> ruamel.yaml.YAML:
     yaml = ruamel.yaml.YAML()
 
     def _repr_time(self: SafeRepresenter, data: time) -> ScalarNode:
@@ -52,15 +50,6 @@ def _get_yaml() -> ruamel.yaml.YAML:
     yaml.Constructor = SafeConstructor
 
     return yaml
-
-
-def get_yaml() -> ruamel.yaml.YAML:
-    global _yaml
-
-    if _yaml is None:
-        _yaml = _get_yaml()
-
-    return _yaml
 
 
 # A convenience wrapper around orjson that conforms to json module signature
