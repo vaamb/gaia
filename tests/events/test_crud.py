@@ -7,12 +7,14 @@ import gaia_validators as gv
 from gaia.events import Events
 
 from tests import data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config, with_hardware
 
 
 hardware_dict = {
     test_data.light_uid: test_data.light_info,
 }
+climate_dict = {"humidity": test_data.humidity_cfg}
+weather_dict = {"rain": test_data.rain_cfg}
 
 
 def assert_success(
@@ -353,7 +355,10 @@ class TestCRUDManagement:
 
 @pytest.mark.asyncio
 # Climate parameters need a sensor measuring them
-@with_hardware({test_data.sensor_uid: test_data.sensor_info})
+@with_config(
+    hardware={test_data.sensor_uid: test_data.sensor_info},
+    climate=climate_dict,
+)
 class TestCRUDClimateParameter:
     async def test_create(
             self,
@@ -386,7 +391,7 @@ class TestCRUDClimateParameter:
 
         for data in verified.data:
             # Some other parameters were already present in the config
-            if data.parameter in test_data.climate_cfg:
+            if data.parameter in climate_dict:
                 continue
             assert data.parameter == parameter
             assert data.day == day
@@ -455,7 +460,7 @@ class TestCRUDClimateParameter:
         found = False
         for data in verified.data:
             # Some other parameters were already present in the config
-            if data.parameter in test_data.climate_cfg:
+            if data.parameter in climate_dict:
                 continue
             found = True
             assert data.parameter == parameter
@@ -506,10 +511,11 @@ class TestCRUDClimateParameter:
         data_update: list[gv.ClimateConfigPayloadDict] = \
             events_handler._dispatcher.emit_store[1]["data"]
         verified = gv.ClimateConfigPayload(**data_update[0])
-        assert len(verified.data) == len(test_data.climate_cfg)
+        assert len(verified.data) == len(climate_dict)
 
 
 @pytest.mark.asyncio
+@with_config(weather=weather_dict)
 class TestCRUDWeatherEvent:
     async def test_create(
             self,
@@ -648,7 +654,7 @@ class TestCRUDWeatherEvent:
         data_update: list[gv.WeatherConfigPayloadDict] = \
             events_handler._dispatcher.emit_store[1]["data"]
         verified_payload = gv.WeatherConfigPayload(**data_update[0])
-        assert len(verified_payload.data) == len(test_data.weather_cfg)
+        assert len(verified_payload.data) == len(weather_dict)
 
 
 @pytest.mark.asyncio
