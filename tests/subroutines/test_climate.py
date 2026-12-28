@@ -11,10 +11,10 @@ from gaia.subroutines.sensors import Sensors
 from gaia.subroutines.climate import Climate
 
 from tests import data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config
 
 
-climate_dict = {
+hardware_dict = {
     test_data.sensor_uid: test_data.sensor_info,  # DHT22 for temperature and humidity measures
     test_data.heater_uid: test_data.heater_info,
     test_data.humidifier_uid: test_data.humidifier_info,
@@ -23,7 +23,7 @@ climate_dict = {
 
 
 @pytest.mark.asyncio
-@with_hardware(climate_dict)
+@with_config(hardware=hardware_dict, climate=test_data.climate_cfg)
 class TestClimateSubroutine:
     async def test_manageable(self, ecosystem: Ecosystem, climate_subroutine: Climate):
         # Save config

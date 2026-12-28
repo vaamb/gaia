@@ -9,7 +9,12 @@ from tests.contract import snapshots
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "ecosystem_config",
-    [{"hardware": snapshots.SNAPSHOT_HARDWARE, "plants": snapshots.SNAPSHOT_PLANTS}],
+    [{
+        "hardware": snapshots.SNAPSHOT_HARDWARE,
+        "plants": snapshots.SNAPSHOT_PLANTS,
+        "climate": snapshots.SNAPSHOT_CLIMATE,
+        "weather": snapshots.SNAPSHOT_WEATHER,
+    }],
     indirect=True,
     ids=["snapshot_config"],
 )

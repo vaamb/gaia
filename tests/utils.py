@@ -60,15 +60,27 @@ def set_testing_config(config_dir: str) -> None:
     GaiaConfigHelper.set_config(Config)
 
 
-def with_hardware(hardware_dict: dict) -> pytest.MarkDecorator:
-    """Parametrize the `ecosystem_config` fixture with the given hardware. The
-    test ID lists the hardware names."""
+def with_config(
+        *,
+        hardware: dict | None = None,
+        climate: dict | None = None,
+        weather: dict | None = None,
+) -> pytest.MarkDecorator:
+    """Parametrize the `ecosystem_config` fixture with the given hardware, climate
+    and weather parameters. What is not given is left empty. The test ID lists the
+    hardware names, then the climate and weather parameters."""
+    hardware_names = [info["name"] for info in (hardware or {}).values()]
     return pytest.mark.parametrize(
         "ecosystem_config",
-        [{"hardware": hardware_dict}],
+        [{"hardware": hardware, "climate": climate, "weather": weather}],
         indirect=True,
-        ids=["+".join(info["name"] for info in hardware_dict.values())],
+        ids=["+".join([*hardware_names, *(climate or {}), *(weather or {})])],
     )
+
+
+def with_hardware(hardware_dict: dict) -> pytest.MarkDecorator:
+    """Shortcut for the tests that only need hardware, cf. `with_config()`."""
+    return with_config(hardware=hardware_dict)
 
 
 async def yield_control(iterations: int = 10) -> None:

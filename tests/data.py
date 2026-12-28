@@ -254,7 +254,7 @@ wind_cfg: gv.AnonymousClimateConfigDict = {
 }
 
 
-climate_dict: dict[str, gv.AnonymousClimateConfigDict] = {
+climate_cfg: dict[str, gv.AnonymousClimateConfigDict] = {
     "temperature": temperature_cfg,
     "humidity": humidity_cfg,
     "wind": wind_cfg,
@@ -277,6 +277,8 @@ weather_cfg: dict[str, gv.AnonymousWeatherConfigDict] = {
 def get_ecosystem_info(
         hardware_dict: dict | None = None,
         plants_dict: dict | None = None,
+        climate_dict: dict | None = None,
+        weather_dict: dict | None = None,
 ):
     return {
         ecosystem_uid: {
@@ -303,8 +305,8 @@ def get_ecosystem_info(
                     "night": lighting_stop,
                     "lighting": lighting_method,
                 },
-                "climate": climate_dict,
-                "weather": weather_cfg,
+                "climate": climate_dict or {},
+                "weather": weather_dict or {},
             },
             "hardware": hardware_dict or {},
             "plants": plants_dict or {},

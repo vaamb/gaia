@@ -10,7 +10,7 @@ from gaia.hardware.abc import SensorMixin, SensorRead
 from gaia.virtual import VirtualWorld, VirtualEcosystem
 
 from tests import data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config, with_hardware
 
 
 @pytest.mark.asyncio
@@ -36,7 +36,10 @@ class TestVirtualEcosystem:
         assert isclose(virtual_ecosystem.humidity, virtual_world.humidity, rel_tol=0.01)
         assert isclose(virtual_ecosystem.light, virtual_world.light, rel_tol=0.01)
 
-    @with_hardware({test_data.humidifier_uid: test_data.humidifier_info})
+    @with_config(
+        hardware={test_data.humidifier_uid: test_data.humidifier_info},
+        climate={"humidity": test_data.humidity_cfg},
+    )
     async def test_actuators_virtualization(
             self,
             ecosystem: Ecosystem,

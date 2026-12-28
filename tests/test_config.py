@@ -20,7 +20,7 @@ from gaia.subroutines import subroutine_names
 from gaia.utils import get_yaml
 
 import tests.data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config
 
 
 hardware_dict = {
@@ -114,7 +114,12 @@ class TestEngineConfig:
             engine_config.delete_ecosystem("Already fading away")
 
     @pytest.mark.asyncio
-    async def test_save_and_load(self, engine_config: EngineConfig):
+    @with_config(climate=test_data.climate_cfg, weather=test_data.weather_cfg)
+    async def test_save_and_load(
+            self,
+            engine_config: EngineConfig,
+            ecosystem_config: EcosystemConfig,
+    ):
         ecosystems_cfg = engine_config.ecosystems_config
         private_config = engine_config.private_config
         for cfg_type in ConfigType:
@@ -124,6 +129,7 @@ class TestEngineConfig:
         assert engine_config.private_config == private_config
 
     @pytest.mark.asyncio
+    @with_config(climate={"wind": test_data.wind_cfg}, weather={"rain": test_data.rain_cfg})
     async def test_save_default_actuator_groups(
             self,
             engine_config: EngineConfig,
@@ -152,7 +158,13 @@ class TestEngineConfig:
 
     @pytest.mark.asyncio
     async def test_load_legacy_actuator_groups(self, engine_config: EngineConfig):
-        ecosystem_info = deepcopy(test_data.get_ecosystem_info())
+        ecosystem_info = deepcopy(test_data.get_ecosystem_info(
+            climate_dict={
+                "temperature": test_data.temperature_cfg,
+                "wind": test_data.wind_cfg,
+            },
+            weather_dict={"rain": test_data.rain_cfg},
+        ))
         environment = ecosystem_info[test_data.ecosystem_uid]["environment"]
         # Climate used a `linked_actuators` couple ...
         temperature = environment["climate"]["temperature"]
@@ -655,7 +667,8 @@ class TestEcosystemConfigGeneralEnvironment:
         assert not ecosystem_config.is_lighting_needed(now)
 
 
-@with_hardware(hardware_dict)  # Climate parameters need a sensor measuring them
+# Climate parameters need a sensor measuring them
+@with_config(hardware=hardware_dict, climate=test_data.climate_cfg)
 class TestEcosystemConfigActuators:
     def test_actuator_couples(self, ecosystem_config: EcosystemConfig):
         actuators_mapping = ecosystem_config.climate_direction_to_group
@@ -826,7 +839,14 @@ class TestEcosystemConfigActuators:
         }
 
 
-@with_hardware(hardware_dict)  # Climate parameters need a sensor measuring them
+# Climate parameters need a sensor measuring them
+@with_config(
+    hardware=hardware_dict,
+    climate={
+        "temperature": test_data.temperature_cfg,
+        "humidity": test_data.humidity_cfg,
+    },
+)
 class TestEcosystemConfigClimate:
     def test_get_climate_parameter(self, ecosystem_config: EcosystemConfig):
         # A full config dict is directly wrapped by `gv.ClimateConfig`
@@ -839,6 +859,7 @@ class TestEcosystemConfigClimate:
 
         # Config "linked_actuator_group_{increase,decrease}" set to `gv.DEFAULT`
         # inject a default one if available ...
+        ecosystem_config.set_climate_parameter("wind", **test_data.wind_cfg)
         cfg = ecosystem_config.get_climate_config("wind")
         assert cfg.linked_actuator_group_increase == "fan"
 
@@ -1019,11 +1040,11 @@ class TestEcosystemConfigClimate:
         assert scaled_target.night == test_data.temperature_cfg["night"]
         assert scaled_target.hysteresis == test_data.temperature_cfg["hysteresis"]
 
-        # TODO: enable once climate cfg is parametrized
-        #with pytest.raises(UndefinedParameter):
-        #    ecosystem_config.get_scaled_climate_target("wind")
+        with pytest.raises(UndefinedParameter):
+            ecosystem_config.get_scaled_climate_target("wind")
 
 
+@with_config(weather={"rain": test_data.rain_cfg})
 class TestEcosystemConfigWeather:
     def test_get_weather_parameter(self, ecosystem_config: EcosystemConfig):
         # A full config dict is directly wrapped by `gv.WeatherConfig`
@@ -1169,7 +1190,11 @@ class TestEcosystemConfigWeather:
         assert "fog" not in ecosystem_config.weather_direction_to_group
 
 
-@with_hardware(hardware_dict)
+@with_config(
+    hardware=hardware_dict,
+    climate=test_data.climate_cfg,
+    weather={"rain": test_data.rain_cfg},
+)
 class TestEcosystemConfigHardware:
     def test_normalize_config_dict(self, ecosystem_config: EcosystemConfig):
         raw_dict = deepcopy(ecosystem_config._config_dict)

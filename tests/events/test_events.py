@@ -19,7 +19,7 @@ from gaia.database.models import ActuatorBuffer, SensorBuffer
 from gaia.events import Events, validate_payload
 
 from tests import data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config, with_hardware
 
 
 hardware_dict = {
@@ -206,7 +206,11 @@ class TestOnEvent:
 
         assert "Registration refused: contract mismatch." in caplog.text
 
-    @with_hardware(hardware_dict)
+    @with_config(
+        hardware=hardware_dict,
+        climate=test_data.climate_cfg,
+        weather=test_data.weather_cfg,
+    )
     async def test_on_registration_ack(
             self,
             engine_config: EngineConfig,

@@ -11,6 +11,10 @@
 - An error while saving a YAML config file no longer makes all the following saves write an
   empty file, until Gaia is restarted (#566)
 
+### Development
+- Tests: climate and weather parameters are parametrized with per-test configs, as hardware
+  already was, rather than always present (#XXX)
+
 ---
 
 ## 0.12.0 — 2026-12-26

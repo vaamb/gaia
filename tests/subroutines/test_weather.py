@@ -9,16 +9,16 @@ from gaia.actuator_handler import ActuatorHandler, Timer
 from gaia.subroutines.weather import Weather
 
 from tests import data as test_data
-from tests.utils import with_hardware
+from tests.utils import with_config
 
 
-weather_dict = {
+hardware_dict = {
     test_data.humidifier_uid: test_data.humidifier_info,
 }
 
 
 @pytest.mark.asyncio
-@with_hardware(weather_dict)
+@with_config(hardware=hardware_dict, weather={"rain": test_data.rain_cfg})
 class TestWeatherSubroutine:
     async def test_manageable(self, ecosystem: Ecosystem, weather_subroutine: Weather):
         assert weather_subroutine.manageable
@@ -241,7 +241,7 @@ class TestWeatherSubroutine:
         actuator_handler = await self._start_event(weather_subroutine, 0.2)
 
         # An unrelated config change shouldn't interrupt the event ...
-        ecosystem.config.update_climate_parameter("temperature", day=30.0)
+        ecosystem.config.set_climate_parameter("temperature", **test_data.temperature_cfg)
         await ecosystem.refresh()
 
         assert actuator_handler.mode is gv.ActuatorMode.manual
