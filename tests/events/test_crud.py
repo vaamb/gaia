@@ -386,7 +386,7 @@ class TestCRUDClimateParameter:
 
         for data in verified.data:
             # Some other parameters were already present in the config
-            if data.parameter in test_data.climate_dict:
+            if data.parameter in test_data.climate_cfg:
                 continue
             assert data.parameter == parameter
             assert data.day == day
@@ -455,7 +455,7 @@ class TestCRUDClimateParameter:
         found = False
         for data in verified.data:
             # Some other parameters were already present in the config
-            if data.parameter in test_data.climate_dict:
+            if data.parameter in test_data.climate_cfg:
                 continue
             found = True
             assert data.parameter == parameter
@@ -506,7 +506,7 @@ class TestCRUDClimateParameter:
         data_update: list[gv.ClimateConfigPayloadDict] = \
             events_handler._dispatcher.emit_store[1]["data"]
         verified = gv.ClimateConfigPayload(**data_update[0])
-        assert len(verified.data) == len(test_data.climate_dict)
+        assert len(verified.data) == len(test_data.climate_cfg)
 
 
 @pytest.mark.asyncio
