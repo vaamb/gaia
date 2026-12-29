@@ -10,6 +10,8 @@
   when a CRUD request fails (#569)
 
 ### Fixed
+- Turning a dimmer "off" by hand no longer sets it to 100 %: its level is now set
+  to 0, whatever level comes with the request (#XXX)
 - A WebSocket device sending an invalid message or losing its connection no longer stops
   Gaia from hearing its responses, nor makes its actuators raise. Requests pending when the
   connection drops fail right away rather than after 60 s, and reading the status or level
