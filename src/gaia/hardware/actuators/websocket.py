@@ -29,14 +29,10 @@ class WebSocketSwitch(SwitchMixin, WebSocketActuator):
             return False
 
     async def get_status(self) -> bool:
-        try:
-            return await self._execute_action(
-                {"action": "get_status"},
-                "Failed to get status"
-            )
-        except (ConnectionError, DeviceError):
-            # TODO: find a better way to handle error
-            return False
+        return await self._execute_action(
+            {"action": "get_status"},
+            "Failed to get status"
+        )
 
 
 class WebSocketDimmer(DimmerMixin, WebSocketActuator):
@@ -50,14 +46,10 @@ class WebSocketDimmer(DimmerMixin, WebSocketActuator):
             return False
 
     async def get_pwm_level(self) -> int | float:
-        try:
-            return await self._execute_action(
-                {"action": "get_pwm_level"},
-                "Failed to get PWM level"
-            )
-        except (ConnectionError, DeviceError):
-            # TODO: find a better way to handle error
-            return 100.0
+        return await self._execute_action(
+            {"action": "get_pwm_level"},
+            "Failed to get PWM level"
+        )
 
 
 websocket_actuator_models: dict[str, Type[WebSocketActuator]] = {

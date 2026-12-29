@@ -1,16 +1,18 @@
-from asyncio import all_tasks, create_task, sleep, wait_for
+from asyncio import all_tasks, create_task, Future, sleep, wait_for
 
 import math
 from typing import cast, Type
+from uuid import uuid4
 
 import pytest
+from websockets import ServerConnection
 from websockets.asyncio.client import connect
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, ConnectionClosedError
 
 import gaia_validators as gv
 
 from gaia import Engine
-from gaia.exceptions import HardwareNotFound
+from gaia.exceptions import DeviceError, HardwareNotFound
 from gaia.hardware import get_hardware_specs, hardware_models
 from gaia.hardware.multiplexers import Multiplexer, TCA9548A
 from gaia.hardware.abc import (
@@ -665,6 +667,165 @@ class TestWebsocketHardware:
         assert response == data
 
         await hardware.terminate()
+
+    @staticmethod
+    async def _drop_connection(hardware: WebSocketAddressMixin) -> None:
+        # Drop the TCP link without a closing handshake, and keep the connection
+        #  registered as if Gaia had not noticed yet
+        connection = hardware.websocket_manager.get_connection(hardware.uid)
+        assert connection is not None
+        connection.transport.abort()
+        await wait_for(connection.wait_closed(), timeout=1)
+        await yield_control()  # Let the manager forget the connection first
+        hardware.websocket_manager.device_connections[hardware.uid] = connection
+        with pytest.raises(ConnectionClosedError):
+            await connection.send("anything")
+
+    async def test_listening_loop_is_resilient(
+            self,
+            caplog: pytest.LogCaptureFixture,
+    ):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        hardware = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        websocket = await self._connect_device(hardware)
+
+        # A message without uuid shouldn't crash ...
+        await websocket.send(WebSocketMessage(uuid=None, data="hi").model_dump_json())
+        await yield_control()  # allow the listening loop to ... listen
+        assert "Received a message without uuid: hi" in caplog.text
+
+        # ... so is response to a request that is already done but not cleaned up yet
+        uuid = uuid4()
+        future = Future()
+        future.set_result("first response")
+        connection = hardware.websocket_manager.get_connection(hardware.uid)
+        hardware._requests[uuid] = (connection, future)
+        await websocket.send(WebSocketMessage(uuid=uuid, data="again").model_dump_json())
+        await yield_control()  # allow the listening loop to ... listen
+        msg = f"Received an unexpected response to request {uuid}: again"
+        assert msg in caplog.text
+
+        # A new request is still honored
+        task = create_task(hardware._send_msg_and_wait("ping", timeout=1))
+        response = WebSocketMessage.model_validate_json(await websocket.recv())
+        await websocket.send(
+            WebSocketMessage(uuid=response.uuid, data="pong").model_dump_json())
+        assert await task == "pong"
+
+        await hardware.terminate()
+
+    @pytest.mark.parametrize(["uid", "method", "args"], [
+        (ws_switch_uid, "turn_on", ()),
+        (ws_switch_uid, "turn_off", ()),
+        (ws_dimmer_uid, "set_pwm_level", (42,)),
+    ])
+    async def test_actuator_actions_after_abrupt_close(
+            self,
+            uid: str,
+            method: str,
+            args: tuple,
+    ):
+        hardware_cfg = gv.HardwareConfig(**{"uid": uid, **IO_dict[uid]})
+        hardware = await Hardware.initialize(hardware_cfg, ecosystem_uid)
+        await self._connect_device(hardware)
+        await self._drop_connection(hardware)
+
+        assert await getattr(hardware, method)(*args) is False
+
+        await hardware.terminate()
+
+    async def test_failed_send_leaves_no_request(self):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        hardware = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        await self._connect_device(hardware)
+        await self._drop_connection(hardware)
+
+        with pytest.raises(ConnectionClosedError):
+            await hardware._send_msg_and_wait("ping", timeout=0.1)
+        assert not hardware._requests
+
+        await hardware.terminate()
+
+    async def test_unregister_after_abrupt_close(self):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        hardware = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        manager = hardware.websocket_manager
+        await self._connect_device(hardware)
+        await self._drop_connection(hardware)
+
+        await hardware.unregister()
+
+        assert hardware._task is None
+        assert manager.registered_hardware == 0
+        assert not manager.is_running
+
+        await hardware.terminate()
+
+    async def test_connection_drop_fails_pending_request(
+            self,
+            caplog: pytest.LogCaptureFixture,
+    ):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        hardware = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        websocket = await self._connect_device(hardware)
+
+        task = create_task(hardware.turn_on())
+        await websocket.recv()
+        # A request sent on another connection must be left alone
+        other_request = Future()
+        hardware._requests[uuid4()] = (cast(ServerConnection, object()), other_request)
+        websocket.transport.abort()
+
+        # Use a timeout way less than the request timeout
+        assert await wait_for(task, timeout=1) is False
+        assert "closed before it responded" in caplog.text
+        assert not other_request.done()
+
+        await hardware.terminate()
+
+        # Nothing keeps the hardware alive, or it could not be initialized again
+        del hardware
+        assert ws_switch_uid not in _MetaHardware.instances
+
+    async def test_unreachable_actuator_state_is_unknown(
+            self,
+            caplog: pytest.LogCaptureFixture,
+    ):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        switch = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_dimmer_uid, **IO_dict[ws_dimmer_uid]})
+        dimmer = cast(WebSocketDimmer, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+
+        # The devices never connected
+        with pytest.raises(DeviceError, match="Could not connect"):
+            await switch.get_status()
+        assert "Failed to get status. Could not connect" in caplog.text
+        with pytest.raises(DeviceError, match="Could not connect"):
+            await dimmer.get_pwm_level()
+        assert "Failed to get PWM level. Could not connect" in caplog.text
+
+        await switch.terminate()
+        await dimmer.terminate()
+
+    @pytest.mark.parametrize("data", ["not a dict", None, {"status": "success"}])
+    async def test_invalid_response(self, data, monkeypatch: pytest.MonkeyPatch):
+        async def respond(*args, **kwargs):
+            return data
+
+        monkeypatch.setattr(WebSocketAddressMixin, "_send_msg_and_wait", respond)
+
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        switch = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_sensor_uid, **IO_dict[ws_sensor_uid]})
+        sensor = cast(WebSocketSensor, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+
+        assert await switch.turn_on() is False
+        with pytest.raises(DeviceError):
+            await switch.get_status()
+        assert await sensor.get_data() == []
+
+        await switch.terminate()
+        await sensor.terminate()
 
 
 @pytest.mark.asyncio

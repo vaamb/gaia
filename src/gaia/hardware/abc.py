@@ -9,6 +9,7 @@ from enum import Enum
 import inspect
 from logging import getLogger, Logger
 from pathlib import Path
+import sys
 import textwrap
 from types import EllipsisType
 import typing as t
@@ -19,7 +20,7 @@ from weakref import WeakValueDictionary
 
 from anyio.to_thread import run_sync
 from pydantic import ValidationError
-from websockets.exceptions import ConnectionClosed, ConnectionClosedOK
+from websockets.exceptions import ConnectionClosed
 
 import gaia_validators as gv
 from gaia_validators import safe_enum_from_name, safe_enum_from_value
@@ -32,6 +33,8 @@ from gaia.hardware.multiplexers import Multiplexer
 from gaia.hardware.utils import get_i2c, hardware_logger, is_raspi, uv_pkg_msg
 from gaia.utils import format_error, pin_bcm_to_board, pin_board_to_bcm, pin_translation
 
+if sys.version_info < (3, 15):
+    from typing_extensions import sentinel
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from websockets import ServerConnection
@@ -922,6 +925,10 @@ class PiCameraAddressMixin(HardwareAddressMixin):
         return address
 
 
+# Sentinel for requests whose connection closed before the device responded
+_CONNECTION_CLOSED = sentinel("CONNECTION_CLOSED")
+
+
 class WebSocketAddressMixin(HardwareAddressMixin):
     """Protocol mixin for WebSocket-addressed hardware. Expects Hardware attributes."""
 
@@ -939,7 +946,8 @@ class WebSocketAddressMixin(HardwareAddressMixin):
             manager = WebSocketHardwareManager()
             WebSocketAddressMixin._websocket_manager = manager
         self._websocket_manager = WebSocketAddressMixin._websocket_manager
-        self._requests: dict[UUID, Future] = {}
+        # Pending requests with the connection they were sent on
+        self._requests: dict[UUID, tuple[ServerConnection, Future]] = {}
         self._task: Task | None = None
 
     @classmethod
@@ -1009,6 +1017,14 @@ class WebSocketAddressMixin(HardwareAddressMixin):
             except ConnectionClosed:
                 # The connection closed, wait for the device to reconnect
                 pass
+            finally:
+                # No response can come from this connection anymore
+                self._fail_pending_requests(connection)
+
+    def _fail_pending_requests(self, connection: ServerConnection) -> None:
+        for request_connection, future in self._requests.values():
+            if request_connection is connection and not future.done():
+                future.set_result(_CONNECTION_CLOSED)
 
     async def _listening_loop(self, connection: ServerConnection) -> None:
         async for msg in connection:
@@ -1017,14 +1033,23 @@ class WebSocketAddressMixin(HardwareAddressMixin):
                 # `WebSocketAddressMixin` work on the master-slave model and should
                 #  never receive an unsolicited message (with no request UUID)
                 #  once the device has registered
-                assert parsed_msg.uuid is not None
+                if parsed_msg.uuid is None:
+                    self._logger.error(
+                        f"Received a message without uuid: {parsed_msg.data}")
+                    continue
                 uuid: UUID = parsed_msg.uuid
                 data: Any = parsed_msg.data
                 if uuid not in self._requests:
                     self._logger.error(
                         f"Received a message with an unknown uuid {uuid}: {data}")
                     continue
-                self._requests[uuid].set_result(data)
+                _, future = self._requests[uuid]
+                if future.done():
+                    # Duplicate response, or the request timed out or was canceled
+                    self._logger.error(
+                        f"Received an unexpected response to request {uuid}: {data}")
+                    continue
+                future.set_result(data)
             except ValidationError:
                 self._logger.error(
                     f"Encountered an error while parsing the message {msg}")
@@ -1042,27 +1067,38 @@ class WebSocketAddressMixin(HardwareAddressMixin):
         if connection is None:
             raise ConnectionError(f"Hardware '{self.uid}' is not registered.")
         uuid: UUID = uuid4()
-        self._requests[uuid] = Future()
         payload = WebSocketMessage(uuid=uuid, data=msg).model_dump_json()
-        await connection.send(payload)
+        future: Future = Future()
+        self._requests[uuid] = (connection, future)
         try:
-            return await asyncio.wait_for(self._requests[uuid], timeout)
+            await connection.send(payload)
+            response = await asyncio.wait_for(future, timeout)
         except TimeoutError:
             self._logger.error(f"Timeout while waiting for response from device '{self.uid}'")
             raise
         finally:
             self._requests.pop(uuid, None)
+        if response is _CONNECTION_CLOSED:
+            raise ConnectionError(
+                f"The connection with '{self.uid}' closed before it responded.")
+        return response
 
     async def _execute_action(self, action: dict, error_msg: str) -> Any:
         try:
             response = await self._send_msg_and_wait(action)
-        except (ConnectionError, ConnectionClosedOK, TimeoutError) as e:
-            self._logger.error(f"Could not connect: {e}")
-            raise ConnectionError() from e
+        except (ConnectionError, ConnectionClosed, TimeoutError) as e:
+            self._logger.error(f"{error_msg}. Could not connect: {e}")
+            raise DeviceError(f"Could not connect: {e}") from e
+        if not isinstance(response, dict):
+            self._logger.error(f"{error_msg}. Received an invalid response: {response}")
+            raise DeviceError("Invalid response")
         if response.get("status") != "success":
             msg = response.get("message", "")
             self._logger.error(f"{error_msg}. {msg}" if msg else error_msg)
             raise DeviceError(msg)
+        if "data" not in response:
+            self._logger.error(f"{error_msg}. Received a response without data: {response}")
+            raise DeviceError("Response without data")
         return response["data"]
 
     async def register(self) -> None:
@@ -1077,7 +1113,7 @@ class WebSocketAddressMixin(HardwareAddressMixin):
     async def unregister(self) -> None:
         try:
             await self._send_msg_and_forget("disconnecting")
-        except (ConnectionError, ConnectionClosedOK):
+        except (ConnectionError, ConnectionClosed):
             # The device is not connected
             pass
         await self.websocket_manager.unregister_hardware(self.uid)

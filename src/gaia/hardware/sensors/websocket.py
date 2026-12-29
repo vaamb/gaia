@@ -21,7 +21,7 @@ class WebSocketSensor(WebSocketAddressMixin, Sensor):
             return []
         try:
             data: list[SensorRead] = SensorsReads.model_validate(response["data"]).root
-        except (KeyError, ValidationError):
+        except (KeyError, TypeError, ValidationError):
             self._logger.error(f"Received an invalid response: {response}")
             return []
         else:
