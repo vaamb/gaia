@@ -1059,13 +1059,19 @@ class WebSocketAddressMixin(HardwareAddressMixin):
     async def _execute_action(self, action: dict, error_msg: str) -> Any:
         try:
             response = await self._send_msg_and_wait(action)
-        except (ConnectionError, ConnectionClosedOK, TimeoutError) as e:
-            self._logger.error(f"Could not connect: {e}")
-            raise ConnectionError() from e
+        except (ConnectionError, ConnectionClosed, TimeoutError) as e:
+            self._logger.error(f"{error_msg}. Could not connect: {e}")
+            raise DeviceError(f"Could not connect: {e}") from e
+        if not isinstance(response, dict):
+            self._logger.error(f"{error_msg}. Received an invalid response: {response}")
+            raise DeviceError("Invalid response")
         if response.get("status") != "success":
             msg = response.get("message", "")
             self._logger.error(f"{error_msg}. {msg}" if msg else error_msg)
             raise DeviceError(msg)
+        if "data" not in response:
+            self._logger.error(f"{error_msg}. Received a response without data: {response}")
+            raise DeviceError("Response without data")
         return response["data"]
 
     async def register(self) -> None:
@@ -1080,7 +1086,7 @@ class WebSocketAddressMixin(HardwareAddressMixin):
     async def unregister(self) -> None:
         try:
             await self._send_msg_and_forget("disconnecting")
-        except (ConnectionError, ConnectionClosedOK):
+        except (ConnectionError, ConnectionClosed):
             # The device is not connected
             pass
         await self.websocket_manager.unregister_hardware(self.uid)
