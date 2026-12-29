@@ -1043,7 +1043,13 @@ class WebSocketAddressMixin(HardwareAddressMixin):
                     self._logger.error(
                         f"Received a message with an unknown uuid {uuid}: {data}")
                     continue
-                self._requests[uuid].set_result(data)
+                _, future = self._requests[uuid]
+                if future.done():
+                    # Duplicate response, or the request timed out or was canceled
+                    self._logger.error(
+                        f"Received an unexpected response to request {uuid}: {data}")
+                    continue
+                future.set_result(data)
             except ValidationError:
                 self._logger.error(
                     f"Encountered an error while parsing the message {msg}")
