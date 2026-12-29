@@ -1017,7 +1017,10 @@ class WebSocketAddressMixin(HardwareAddressMixin):
                 # `WebSocketAddressMixin` work on the master-slave model and should
                 #  never receive an unsolicited message (with no request UUID)
                 #  once the device has registered
-                assert parsed_msg.uuid is not None
+                if parsed_msg.uuid is None:
+                    self._logger.error(
+                        f"Received a message without uuid: {parsed_msg.data}")
+                    continue
                 uuid: UUID = parsed_msg.uuid
                 data: Any = parsed_msg.data
                 if uuid not in self._requests:
