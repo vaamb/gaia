@@ -1,4 +1,6 @@
 import asyncio
+from unittest.mock import patch
+
 import pytest
 
 import gaia_validators as gv
@@ -164,6 +166,22 @@ class TestEcosystem:
         assert crashing_uid not in ecosystem.hardware
         # ... while the other (healthy) hardware has been mounted
         assert test_data.sensor_uid in ecosystem.hardware
+
+    @pytest.mark.parametrize("action", ["start", "stop", "refresh"])
+    async def test_failing_subroutine_logs_traceback(
+            self,
+            ecosystem: Ecosystem,
+            caplog: pytest.LogCaptureFixture,
+            action: str,
+    ):
+        method = getattr(ecosystem, f"{action}_subroutine")
+        with patch(
+                f"gaia.subroutines.light.Light.{action}",
+                side_effect=RuntimeError("Oops")):
+            # The error should be swallowed, but remain traceable
+            await method("light")
+        assert "ERROR msg: `RuntimeError: Oops`" in caplog.text
+        assert "Traceback (most recent call last)" in caplog.text
 
     async def test_hardware_ecosystem_restart(self, ecosystem: Ecosystem):
         await ecosystem.start()

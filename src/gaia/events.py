@@ -573,7 +573,9 @@ class Events(AsyncEventHandler):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while treating CRUD request "
-                f"`{crud_uuid}`. {self._format_error(e)}.")
+                f"`{crud_uuid}`. {self._format_error(e)}.",
+                exc_info=e,
+            )
             await self.emit(
                 event="crud_result",
                 data=gv.RequestResult(  # ty: ignore[invalid-argument-type]

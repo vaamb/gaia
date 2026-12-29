@@ -64,6 +64,7 @@ class TestCRUDGeneral:
 
         error_msg = "Create hardware requires the 'ecosystem_uid' field to be set."
         assert error_msg in caplog.text
+        assert "Traceback (most recent call last)" in caplog.text
         emitted_msg: gv.RequestResultDict = events_handler._dispatcher.emit_store[0]["data"]
         assert emitted_msg["status"] == gv.Result.failure
         assert error_msg in emitted_msg["message"]

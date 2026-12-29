@@ -303,7 +303,8 @@ class Ecosystem:
             # state with its other subroutines if one fails to start
             self.logger.error(
                 f"Encountered an error while starting the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`.",
+                exc_info=e,
             )
 
     async def stop_subroutine(self, subroutine_name: SubroutineNames) -> None:
@@ -318,7 +319,8 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while stopping the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`.",
+                exc_info=e,
             )
 
     async def refresh_subroutine(self, subroutine_name: SubroutineNames) -> None:
@@ -332,7 +334,8 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while refreshing the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`.",
+                exc_info=e,
             )
 
     def get_subroutine_status(self, subroutine_name: SubroutineNames) -> bool:

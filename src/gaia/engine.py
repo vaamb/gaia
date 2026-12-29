@@ -416,7 +416,8 @@ class Engine(metaclass=SingletonMeta):
                     # config changes even if one refresh fails
                     self.logger.error(
                         f"Encountered an error while refreshing the ecosystems. "
-                        f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                        f"ERROR msg: `{e.__class__.__name__}: {e}`.",
+                        exc_info=e,
                     )
             if self.started:
                 [await sleep(0) for _ in range(10)]  # Allow to do other stuff if there are too much config changes
