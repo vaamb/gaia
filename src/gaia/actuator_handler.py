@@ -18,6 +18,7 @@ import gaia_validators as gv
 from gaia.config import defaults
 from gaia.config.defaults import PIDParameters
 from gaia.hardware.abc import Actuator, DimmerMixin, SwitchMixin
+from gaia.utils import format_error
 
 
 if typing.TYPE_CHECKING:
@@ -402,7 +403,7 @@ class ActuatorHandler:
             except Exception as e:
                 self.logger.error(
                     f"Encountered an error while updating status transaction. "
-                    f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                    f"{format_error(e)}."
                 )
                 raise
             finally:
@@ -586,7 +587,7 @@ class ActuatorHandler:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while retrying to update {self.group} "
-                f"actuators. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"actuators. {format_error(e)}."
             )
             self._schedule_retry()
         else:

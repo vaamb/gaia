@@ -239,6 +239,8 @@ class TestEngine:
                 engine, "refresh_ecosystems", side_effect=RuntimeError("Oops")):
             await engine._notify_loop()
         assert "Encountered an error while refreshing the ecosystems." in caplog.messages[0]
+        # The traceback should be logged as the error is swallowed
+        assert "Traceback (most recent call last)" in caplog.text
 
         # The loop should still be alive and react to the next config change
         caplog.clear()

@@ -9,6 +9,7 @@ from anyio.to_thread import run_sync
 
 from gaia.hardware.abc import Camera, PiCameraAddressMixin
 from gaia.hardware.utils import is_raspi
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -75,7 +76,7 @@ class PiCamera(PiCameraAddressMixin, Camera):
                     array = self.device.capture_array("main")
                 except Exception as e:
                     self._logger.error(
-                        f"Encountered an error. ERROR msg: `{e.__class__.__name__}: {e}`."
+                        f"Encountered an error. {format_error(e)}."
                     )
                 else:
                     image = SerializableImage(array, metadata={"timestamp": now})

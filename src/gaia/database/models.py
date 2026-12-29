@@ -18,7 +18,7 @@ from sqlalchemy.orm import DeclarativeMeta, Mapped, mapped_column
 import gaia_validators as gv
 from sqlalchemy_wrapper import AsyncSQLAlchemyWrapper
 
-from gaia.utils import json
+from gaia.utils import format_error, json
 
 
 BT = TypeVar("BT", bound=gv.BufferedDataPayload)
@@ -117,7 +117,7 @@ class DataBufferMixin(Base):  # ty: ignore[unsupported-base]
         except Exception as e:
             db_logger.error(
                 f"Encountered an error while retrieving buffered data for "
-                f"{cls.__name__}. ERROR msg: `{e.__class__.__name__}: {e}`.")
+                f"{cls.__name__}. {format_error(e)}.")
             await session.rollback()
             raise
 

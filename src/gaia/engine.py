@@ -20,7 +20,7 @@ from gaia.config import CacheType, EngineConfig
 from gaia.config.models import EcosystemConfigDict
 from gaia.ecosystem import Ecosystem
 from gaia.hardware.abc import WebSocketAddressMixin
-from gaia.utils import humanize_list, SingletonMeta
+from gaia.utils import format_error, humanize_list, SingletonMeta
 from gaia.virtual import VirtualWorld
 
 
@@ -416,7 +416,8 @@ class Engine(metaclass=SingletonMeta):
                     # config changes even if one refresh fails
                     self.logger.error(
                         f"Encountered an error while refreshing the ecosystems. "
-                        f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                        f"{format_error(e)}.",
+                        exc_info=e,
                     )
             if self.started:
                 [await sleep(0) for _ in range(10)]  # Allow to do other stuff if there are too much config changes
@@ -527,7 +528,7 @@ class Engine(metaclass=SingletonMeta):
         self.logger.error(
             f"Encountered an error while {action} ecosystem "
             f"'{self.config.get_ecosystem_name(ecosystem_uid)}'. "
-            f"ERROR msg: `{error.__class__.__name__}: {error}`.",
+            f"{format_error(error)}.",
             exc_info=error,
         )
 

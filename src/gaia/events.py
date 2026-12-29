@@ -25,7 +25,7 @@ from gaia_validators import EMPTY
 from gaia import Ecosystem, Engine
 from gaia.config import ConfigType
 from gaia.ecosystem import _EcosystemPayloads
-from gaia.utils import humanize_list, local_ip_address
+from gaia.utils import format_error, humanize_list, local_ip_address
 
 if sys.version_info < (3, 13):
     from typing_extensions import deprecated
@@ -212,10 +212,6 @@ class Events(AsyncEventHandler):
     def ecosystems(self) -> dict[str, Ecosystem]:
         return self.engine.ecosystems
 
-    @staticmethod
-    def _format_error(e: Exception) -> str:
-        return f"ERROR msg: `{e.__class__.__name__}: {e}`"
-
     # ---------------------------------------------------------------------------
     #   Background jobs
     # ---------------------------------------------------------------------------
@@ -250,7 +246,7 @@ class Events(AsyncEventHandler):
             except Exception as e:
                 self.logger.error(
                     f"Encountered an error while running the ping routine. "
-                    f"{self._format_error(e)}."
+                    f"{format_error(e)}."
                 )
 
     async def on_pong(self) -> None:
@@ -334,7 +330,7 @@ class Events(AsyncEventHandler):
             except Exception as e:
                 self.logger.error(
                     f"Encountered an error while emitting event '{payload_name}'. "
-                    f"{self._format_error(e)}.")
+                    f"{format_error(e)}.")
                 return False
             else:
                 if result:
@@ -573,7 +569,9 @@ class Events(AsyncEventHandler):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while treating CRUD request "
-                f"`{crud_uuid}`. {self._format_error(e)}.")
+                f"`{crud_uuid}`. {format_error(e)}.",
+                exc_info=e,
+            )
             await self.emit(
                 event="crud_result",
                 data=gv.RequestResult(  # ty: ignore[invalid-argument-type]
@@ -697,7 +695,7 @@ class Events(AsyncEventHandler):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while uploading image. "
-                f"{self._format_error(e)}."
+                f"{format_error(e)}."
             )
 
     async def upload_picture_arrays(

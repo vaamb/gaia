@@ -12,6 +12,7 @@ import gaia_validators as gv
 from gaia.actuator_handler import HystericalPID
 from gaia.hardware.abc import Actuator, DimmerMixin, LightSensorMixin
 from gaia.subroutines.template import SubroutineTemplate
+from gaia.utils import format_error
 
 
 if typing.TYPE_CHECKING:
@@ -45,7 +46,7 @@ class Light(SubroutineTemplate[Actuator]):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while running the light routine. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
 
     async def routine_task(self) -> None:
@@ -58,7 +59,7 @@ class Light(SubroutineTemplate[Actuator]):
                 # permanently kill the light routine task
                 self.logger.error(
                     f"Encountered an error in the light routine task. "
-                    f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                    f"{format_error(e)}."
                 )
             sleep_time = max(self._loop_period - (monotonic() - start), 0.01)
             await asyncio.sleep(sleep_time)

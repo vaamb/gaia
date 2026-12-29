@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### Changed
+- The traceback is now logged, in addition to the error message, when a subroutine fails to
+  start, stop or refresh, when refreshing the ecosystems after a config change fails, and
+  when a CRUD request fails (#569)
+
 ### Fixed
 - The config files and the chaos memory are written to a temporary file which then replaces
   the former one. A power cut or an error while saving no longer leaves empty or

@@ -17,6 +17,7 @@ from gaia.hardware.abc import (
 from gaia.subroutines import (
     Climate, Health, Light, Pictures, Sensors, subroutine_dict,
     subroutine_names, SubroutineNames, SubroutineTemplate, Weather)
+from gaia.utils import format_error
 from gaia.virtual import VirtualEcosystem
 
 if sys.version_info < (3, 12):
@@ -303,7 +304,8 @@ class Ecosystem:
             # state with its other subroutines if one fails to start
             self.logger.error(
                 f"Encountered an error while starting the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. {format_error(e)}.",
+                exc_info=e,
             )
 
     async def stop_subroutine(self, subroutine_name: SubroutineNames) -> None:
@@ -318,7 +320,8 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while stopping the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. {format_error(e)}.",
+                exc_info=e,
             )
 
     async def refresh_subroutine(self, subroutine_name: SubroutineNames) -> None:
@@ -332,7 +335,8 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while refreshing the subroutine "
-                f"'{subroutine}'. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"'{subroutine}'. {format_error(e)}.",
+                exc_info=e,
             )
 
     def get_subroutine_status(self, subroutine_name: SubroutineNames) -> bool:
@@ -498,7 +502,7 @@ class Ecosystem:
             uid = hardware_config.uid
             self.logger.error(
                 f"Encountered an exception while setting up hardware '{uid}'. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
             raise
 
@@ -666,7 +670,7 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while starting the ecosystem. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`"
+                f"{format_error(e)}"
             )
             subroutines_to_stop: list[SubroutineNames] = subroutine_names
             for subroutine in reversed(subroutines_to_stop):
@@ -793,7 +797,7 @@ class Ecosystem:
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while sending light data. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`"
+                f"{format_error(e)}"
             )
 
     async def refresh_lighting_hours(self, send_info: bool = True) -> None:
