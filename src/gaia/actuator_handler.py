@@ -651,13 +651,16 @@ class ActuatorHandler:
         if turn_to == gv.ActuatorModePayload.automatic:
             # Applies the automatic target
             await self.set_mode(gv.ActuatorMode.automatic)
-        else:
+        elif turn_to == gv.ActuatorModePayload.on:
             await self.set_mode(gv.ActuatorMode.manual)
-            if turn_to == gv.ActuatorModePayload.on:
-                await self.set_status(True)
-            else:  # turn_to == ActuatorModePayload.off
-                await self.set_status(False)
+            await self.set_status(True)
             await self.set_level(level)
+        elif turn_to == gv.ActuatorModePayload.off:
+            await self.set_mode(gv.ActuatorMode.manual)
+            await self.set_status(False)
+            await self.set_level(0.0)
+        else:
+            raise TypeError("`turn_to` is not a valid `gv.ActuatorModePayload`")
         if self._any_status_change:
             self.logger.info(
                 f"{self.group.capitalize()} has been turned to "

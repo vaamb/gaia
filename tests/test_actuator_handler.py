@@ -256,6 +256,20 @@ class TestActuatorHandler:
         assert actuator_payload.mode == gv.ActuatorMode.manual
         assert actuator_payload.status is True
 
+    async def test_turn_off_dimmer(self, light_handler: ActuatorHandler):
+        light: DimmableSwitchMixin = light_handler.ecosystem.hardware[test_data.light_uid]
+
+        async with light_handler.update_status_transaction():
+            await light_handler.turn_to(gv.ActuatorModePayload.on, level=42.0)
+        assert (await light.get_pwm_level()) == 42.0
+
+        # Ouranos doesn't send any level, so "off" comes with the default one
+        async with light_handler.update_status_transaction():
+            await light_handler.turn_to(gv.ActuatorModePayload.off, level=100.0)
+        assert light_handler.level == 0.0
+        assert (await light.get_status()) is False
+        assert (await light.get_pwm_level()) == 0.0
+
     async def test_automatic_target(self, light_handler: ActuatorHandler):
         light: DimmableSwitchMixin = light_handler.ecosystem.hardware[test_data.light_uid]
 
