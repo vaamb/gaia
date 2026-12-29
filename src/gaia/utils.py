@@ -149,6 +149,11 @@ def humanize_list(lst: list) -> str:
         return f"{', '.join(lst[:list_length-1])} and {lst[list_length-1]}"
 
 
+def format_error(error: BaseException) -> str:
+    """Format an exception as a one-line message to be used in the logs"""
+    return f"ERROR msg: `{error.__class__.__name__}: {error}`"
+
+
 def pin_translation(pin: int, direction: str) -> int:
     """Tool to translate Raspberry Pi pin number
     Translates Raspberry Pi pin numbering from BCM number to board number

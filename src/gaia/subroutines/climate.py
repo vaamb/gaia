@@ -11,6 +11,7 @@ from gaia.actuator_handler import HystericalPID
 from gaia.config.defaults import ClimateDirection, Direction
 from gaia.hardware.abc import Actuator
 from gaia.subroutines.template import SubroutineTemplate
+from gaia.utils import format_error
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from gaia.actuator_handler import ActuatorHandler
@@ -41,7 +42,7 @@ class Climate(SubroutineTemplate[Actuator]):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while running the climate routine. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
         loop_time = monotonic() - start_time
         if loop_time > self._loop_period:  # pragma: no cover

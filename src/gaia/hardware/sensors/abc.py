@@ -7,7 +7,8 @@ from anyio.to_thread import run_sync
 from gaia.hardware.abc import (
     LightSensorMixin, Measure, SensorMixin, SensorRead, Unit)
 from gaia.utils import (
-    get_absolute_humidity, get_dew_point, get_unit, temperature_converter)
+    format_error, get_absolute_humidity, get_dew_point, get_unit,
+    temperature_converter)
 
 
 class TemperatureSensor(SensorMixin):
@@ -100,7 +101,7 @@ class LightSensorBase(LightSensorMixin):
         except Exception as e:
             self._logger.error(
                 f"Sensor {self.name} encountered an error. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
             return None
 

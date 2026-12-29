@@ -30,7 +30,7 @@ from gaia.exceptions import DeviceError, HardwareNotFound
 from gaia.hardware._websocket import WebSocketHardwareManager
 from gaia.hardware.multiplexers import Multiplexer
 from gaia.hardware.utils import get_i2c, hardware_logger, is_raspi, uv_pkg_msg
-from gaia.utils import pin_bcm_to_board, pin_board_to_bcm, pin_translation
+from gaia.utils import format_error, pin_bcm_to_board, pin_board_to_bcm, pin_translation
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -548,7 +548,7 @@ class Hardware(metaclass=_MetaHardware):
                 # Log the failed requirement
                 hardware_logger.error(
                     f"Requirements not met for hardware {cls.__name__}. "
-                    f"ERROR msg(s): `{maybe_error.__class__.__name__}: {maybe_error}`.")
+                    f"{format_error(maybe_error)}.")
             cls._requirements_error = maybe_error
 
         if cls._requirements_error is not None:

@@ -16,6 +16,7 @@ from gaia_validators import EMPTY
 from gaia.dependencies import check_dependencies
 from gaia.hardware.abc import Camera, Measure
 from gaia.subroutines.template import SubroutineTemplate
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -58,7 +59,7 @@ class Health(SubroutineTemplate[Camera]):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while updating health data. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
         finally:
             update_time = monotonic() - start_time
@@ -69,7 +70,7 @@ class Health(SubroutineTemplate[Camera]):
             except Exception as e:
                 self.logger.error(
                     f"Encountered an error while sending health data. "
-                    f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                    f"{format_error(e)}."
                 )
         routine_time = monotonic() - start_time
         self.logger.debug(f"Health routine took {routine_time:.1f} s.")

@@ -14,6 +14,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from gaia.dependencies import check_dependencies
 from gaia.hardware.abc import Camera
 from gaia.subroutines.template import SubroutineTemplate
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -116,7 +117,7 @@ class Pictures(SubroutineTemplate[Camera]):
         except ValueError as e:
             self.logger.error(
                 f"Encountered an error while updating scored arrays. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`.")
+                f"{format_error(e)}.")
         finally:
             update_time = monotonic() - start_time
             self.logger.debug(
@@ -129,7 +130,7 @@ class Pictures(SubroutineTemplate[Camera]):
                 except Exception as e:
                     self.logger.error(
                         f"Encountered an error while sending picture arrays. "
-                        f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                        f"{format_error(e)}."
                     )
                 finally:
                     self._sending_counter = 0

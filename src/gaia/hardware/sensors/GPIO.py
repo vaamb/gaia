@@ -7,6 +7,7 @@ from typing import Type
 from gaia.hardware.abc import gpioAddressMixin, Sensor
 from gaia.hardware.sensors.abc import TempHumSensor
 from gaia.hardware.utils import is_raspi, uv_pkg_msg
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -38,7 +39,7 @@ class DHTSensor(TempHumSensor, gpioSensor):
 
             except Exception as e:
                 self._logger.error(
-                    f"Encountered an error. ERROR msg: `{e.__class__.__name__}: {e}`.")
+                    f"Encountered an error. {format_error(e)}.")
                 sleep(0.5)
 
             else:

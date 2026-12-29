@@ -16,6 +16,7 @@ from gaia_validators import EMPTY
 
 from gaia.hardware.abc import Sensor
 from gaia.subroutines.template import SubroutineTemplate
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -63,7 +64,7 @@ class Sensors(SubroutineTemplate[Sensor]):
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while updating sensors data. "
-                f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"{format_error(e)}."
             )
         finally:
             update_time = monotonic() - start_time
@@ -74,7 +75,7 @@ class Sensors(SubroutineTemplate[Sensor]):
             except Exception as e:
                 self.logger.error(
                     f"Encountered an error while sending sensors data and warnings. "
-                    f"ERROR msg: `{e.__class__.__name__}: {e}`."
+                    f"{format_error(e)}."
                 )
         loop_time = monotonic() - start_time
         if loop_time > self._loop_period:  # pragma: no cover
@@ -185,11 +186,11 @@ class Sensors(SubroutineTemplate[Sensor]):
         self._slow_sensor_futures = pending
         # Gather the data
         for future in done:
-            if future.exception() is not None:
-                error = future.exception()
+            error = future.exception()
+            if error is not None:
                 self.logger.error(
                     f"Sensor with uid '{future.hardware_uid}' failed to fetch data. "
-                    f"ERROR msg: `{error.__class__.__name__}: {error}`.")
+                    f"{format_error(error)}.")
                 continue
             if future.cancelled():
                 continue

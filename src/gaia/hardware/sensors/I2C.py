@@ -10,7 +10,7 @@ from gaia.hardware.abc import (
     i2cAddressMixin, Measure, PlantLevelMixin, Sensor, SensorRead, Unit)
 from gaia.hardware.sensors.abc import LightSensorBase, TempHumSensor
 from gaia.hardware.utils import is_raspi, uv_pkg_msg
-from gaia.utils import get_unit, temperature_converter
+from gaia.utils import format_error, get_unit, temperature_converter
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -305,7 +305,7 @@ class CapacitiveMoisture(PlantLevelMixin, CapacitiveSensorMixin):
 
             except Exception as e:
                 self._logger.error(
-                    f"Encountered an error. ERROR msg: `{e.__class__.__name__}: {e}`.")
+                    f"Encountered an error. {format_error(e)}.")
                 break
             else:
                 break

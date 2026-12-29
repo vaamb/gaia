@@ -7,6 +7,7 @@ import typing as t
 from typing import Generic, Mapping, TypeVar
 
 from gaia.hardware.abc import Actuator, Camera, Sensor
+from gaia.utils import format_error
 
 
 if t.TYPE_CHECKING:  # pragma: no cover
@@ -137,7 +138,7 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
             self.logger.debug("Successfully started.")
         except Exception as e:
             self.logger.error(
-                f"Starting failed. ERROR msg: `{e.__class__.__name__}: {e}`.")
+                f"Starting failed. {format_error(e)}.")
             raise
         else:
             self._started = True
@@ -151,7 +152,7 @@ class SubroutineTemplate(ABC, Generic[HardwareT]):
             self.logger.debug("Successfully stopped.")
         except Exception as e:
             self.logger.error(
-                f"Stopping failed. ERROR msg: `{e.__class__.__name__}: {e}`."
+                f"Stopping failed. {format_error(e)}."
             )
             raise
         else:
