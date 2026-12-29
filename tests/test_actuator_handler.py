@@ -7,6 +7,7 @@ import pytest
 
 import gaia_validators as gv
 
+from gaia import Ecosystem
 from gaia.actuator_handler import ActuatorHandler, Timer
 from gaia.events import Events
 from gaia.hardware.abc import DimmableSwitchMixin
@@ -288,3 +289,27 @@ class TestActuatorHandler:
         assert light_handler.mode is gv.ActuatorMode.automatic
         assert light_handler.status is False
         assert light_handler.level == 0.0
+
+
+@pytest.mark.asyncio
+@with_hardware({
+    test_data.ws_switch_uid: test_data.ws_switch_info,
+    test_data.ws_dimmer_uid: test_data.ws_dimmer_info,
+})
+async def test_unreachable_devices(ecosystem: Ecosystem, caplog: pytest.LogCaptureFixture):
+    """The remote devices never connects. That should be logged and retried later,
+    without raising
+    """
+    for group in ("fogger", "dehumidifier"):
+        caplog.clear()
+        handler = ecosystem.actuator_hub.get_handler(group)
+        async with handler.update_status_transaction(activation=True):
+            handler.activate()
+            await handler.turn_to(gv.ActuatorModePayload.on)
+        assert "Could not connect" in caplog.text
+        assert not handler.synced
+        assert handler._retry_timer is not None
+
+        async with handler.update_status_transaction(activation=True):
+            await handler.reset()
+            handler.deactivate()
