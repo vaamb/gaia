@@ -137,11 +137,8 @@ class Weather(SubroutineTemplate[Actuator]):
                     and actuator_handler.get_linked_actuators()
             ):
                 await self._restore_state(actuator_handler, pre_event_state)
-            elif (
-                    pre_event_state is not None
-                    or actuator_handler.mode is gv.ActuatorMode.automatic
-            ):
-                await actuator_handler.reset()
+            elif pre_event_state is not None:
+                await actuator_handler.set_mode(gv.ActuatorMode.automatic)
             await actuator_handler.deactivate()
         del self._active_parameters[weather_parameter]
 
