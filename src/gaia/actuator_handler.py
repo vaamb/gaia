@@ -885,3 +885,9 @@ class ActuatorHub:
     def as_records(self) -> list[gv.ActuatorStateRecord]:
         now = datetime.now(timezone.utc)
         return [handler.as_record(now) for handler in self.actuator_handlers.values()]
+
+    def is_actuator_linked(self, actuator: Actuator) -> bool:
+        for group, handler in self._actuator_handlers.items():
+            if group in actuator.groups and handler.active:
+                return True
+        return False
