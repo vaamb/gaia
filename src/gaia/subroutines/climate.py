@@ -149,8 +149,8 @@ class Climate(SubroutineTemplate[Actuator]):
         actuator_group = self._active_directions[climate_direction]
         actuator_handler = self.get_actuator_handler(actuator_group)
         async with actuator_handler.update_status_transaction(activation=True):
-            if actuator_handler.mode is gv.ActuatorMode.automatic:
-                await actuator_handler.reset()
+            # Climate doesn't regulate it anymore, put it to a safe mode
+            await actuator_handler.set_automatic_target(False, 0.0)
             await actuator_handler.deactivate()
         del self._active_directions[climate_direction]
         del self._handler_modes[climate_direction]

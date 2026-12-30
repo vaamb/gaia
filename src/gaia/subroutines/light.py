@@ -231,8 +231,8 @@ class Light(SubroutineTemplate[Actuator]):
 
     async def _inactivate_actuator_handler(self) -> None:
         async with self.actuator_handler.update_status_transaction(activation=True):
-            if self.actuator_handler.mode is gv.ActuatorMode.automatic:
-                await self.actuator_handler.reset()
+            # Light doesn't regulate it anymore, put it to a safe mode
+            await self.actuator_handler.set_automatic_target(False, 0.0)
             await self.actuator_handler.deactivate()
         self._actuator_group = None
 
