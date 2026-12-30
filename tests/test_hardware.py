@@ -327,6 +327,12 @@ class TestMultiplexer:
 
 @pytest.mark.asyncio
 class TestWebsocketHardware:
+    @pytest.fixture(autouse=True)
+    def short_fail_safe_timeout(self, monkeypatch: pytest.MonkeyPatch):
+        # Most simulated devices don't answer the "off" sent by `terminate()`
+        monkeypatch.setattr(
+            "gaia.hardware.actuators.websocket.FAIL_SAFE_TIMEOUT", 0.1)
+
     async def _connect_device(self, hardware: WebSocketAddressMixin):
         """Connect a simulated device to the WebSocket manager."""
         websocket = await connect(WEBSOCKET_URL)
@@ -514,6 +520,42 @@ class TestWebsocketHardware:
         await yield_control()
 
         assert all_tasks() <= tasks_before
+
+    async def test_terminate_turns_off_before_disconnecting(self):
+        hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
+        hardware = cast(WebSocketSwitch, await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        websocket = await self._connect_device(hardware)
+
+        task = create_task(hardware.terminate())
+        message = WebSocketMessage.model_validate_json(await websocket.recv())
+        assert message.data == {"action": "turn_actuator", "data": "off"}
+        await websocket.send(WebSocketMessage(
+            uuid=message.uuid,
+            data={"status": gv.Result.success, "data": True},
+        ).model_dump_json())
+        message = WebSocketMessage.model_validate_json(await websocket.recv())
+        assert message.data == "disconnecting"
+        await task
+
+    @pytest.mark.parametrize("uid", [ws_switch_uid, ws_dimmer_uid])
+    async def test_fail_safe_does_not_wait_for_silent_device(
+            self,
+            uid: str,
+            caplog: pytest.LogCaptureFixture,
+    ):
+        hardware_cfg = gv.HardwareConfig(**{"uid": uid, **IO_dict[uid]})
+        hardware = cast(
+            WebSocketSwitch | WebSocketDimmer,
+            await Hardware.initialize(hardware_cfg, ecosystem_uid))
+        # The device is connected but never answers
+        await self._connect_device(hardware)
+
+        assert await wait_for(hardware.fail_safe(), timeout=2) is False
+        assert "did not confirm its fail-safe state" in caplog.text
+        # The request timed out is not left pending
+        assert not hardware._requests
+
+        await hardware.terminate()
 
     async def test_switch(self):
         hardware_cfg = gv.HardwareConfig(**{"uid": ws_switch_uid, **IO_dict[ws_switch_uid]})
