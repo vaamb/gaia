@@ -275,13 +275,11 @@ class TestWeatherSubroutine:
         assert not weather_subroutine._timers
         assert not weather_subroutine._pre_event_states
         hardware = ecosystem.hardware[test_data.humidifier_uid]
-        assert await hardware.get_status() is manual
-        assert actuator_handler.status is manual
-        if manual:
-            assert actuator_handler.mode is gv.ActuatorMode.manual
-            assert actuator_handler.level == 60.0
-        else:
-            assert actuator_handler.mode is gv.ActuatorMode.automatic
+        # Nothing manages the actuator anymore, so even the user's hold is dropped
+        assert await hardware.get_status() is False
+        assert actuator_handler.status is False
+        assert actuator_handler.level == 0.0
+        assert actuator_handler.mode is gv.ActuatorMode.automatic
 
     async def test_relink_during_event(
             self,

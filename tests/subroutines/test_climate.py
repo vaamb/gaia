@@ -94,7 +94,8 @@ class TestClimateSubroutine:
         climate_subroutine.enable()
         await climate_subroutine.start()
         handler = climate_subroutine.ecosystem.actuator_hub.get_handler(valid_actuator_group)
-        handler.activate()
+        async with handler.update_status_transaction(activation=True):
+            await handler.activate()
 
         await climate_subroutine.turn_climate_actuator(valid_actuator_group, gv.ActuatorModePayload.on)
         await climate_subroutine.turn_climate_actuator(valid_actuator_group, gv.ActuatorModePayload.off)
@@ -113,7 +114,8 @@ class TestClimateSubroutine:
         with pytest.raises(ValueError):
             await climate_subroutine.turn_climate_actuator(valid_actuator_group, "WrongMode")
 
-        handler.deactivate()
+        async with handler.update_status_transaction(activation=True):
+            await handler.deactivate()
 
     async def test_pid_reset_on_mode_change(self, climate_subroutine: Climate):
         climate_subroutine.enable()
@@ -138,6 +140,28 @@ class TestClimateSubroutine:
         await climate_subroutine.turn_climate_actuator("heater", gv.ActuatorModePayload.automatic)
         climate_subroutine._reset_pids_on_mode_change()
         assert pid.last_output == 0.0
+
+    async def test_stop_during_hold(self, climate_subroutine: Climate):
+        climate_subroutine.enable()
+        await climate_subroutine.start()
+        handler = climate_subroutine.get_actuator_handler("heater")
+        # Another subroutine holds the heater, on, while Climate wants it on too
+        async with handler.update_status_transaction():
+            await handler.activate()
+            await handler.set_automatic_target(True, 50.0)
+            await handler.turn_to(gv.ActuatorModePayload.on)
+
+        await climate_subroutine.stop()
+        assert handler.active
+        assert handler.status is True
+
+        # Climate is gone: its last target should not be applied when the hold ends
+        async with handler.update_status_transaction():
+            await handler.turn_to(gv.ActuatorModePayload.automatic)
+        assert handler.status is False
+
+        async with handler.update_status_transaction():
+            await handler.deactivate()
 
     async def test_regulated_parameters(self, climate_subroutine: Climate):
         parameters = climate_subroutine.regulated_parameters

@@ -8,8 +8,13 @@
 - The traceback is now logged, in addition to the error message, when a subroutine fails to
   start, stop or refresh, when refreshing the ecosystems after a config change fails, and
   when a CRUD request fails (#569)
+- An actuator is now put in its safe state (off) when the last subroutine using it stops,
+  even if it was turned on by hand: nobody could have turned it off until Gaia was
+  stopped (#574)
 
 ### Fixed
+- An actuator held on (by hand or by a weather event) while Climate or Light stops no longer
+  goes back to their last request, with nothing regulating it, once the hold ends (#574)
 - Turning a dimmer "off" by hand no longer sets it to 100 %: its level is now set
   to 0, whatever level comes with the request (#XXX)
 - A WebSocket device sending an invalid message or losing its connection no longer stops

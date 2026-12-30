@@ -201,11 +201,14 @@ async def light_handler(ecosystem: Ecosystem) -> AsyncYieldFixture[ActuatorHandl
     # We need to hold the pid associated to light handler
     pid = ecosystem.actuator_hub.get_pid("light")
     light_handler: ActuatorHandler = ecosystem.get_actuator_handler("light")
-    light_handler.activate()
+    async with light_handler.update_status_transaction(activation=True):
+        await light_handler.activate()
 
     yield light_handler
 
-    light_handler.deactivate()
+    if light_handler.active:
+        async with light_handler.update_status_transaction(activation=True):
+            await light_handler.deactivate()
 
     del pid
 
