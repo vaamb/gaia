@@ -16,6 +16,9 @@
   Gaia from hearing its responses, nor makes its actuators raise. Requests pending when the
   connection drops fail right away rather than after 60 s, and reading the status or level
   of an unreachable actuator raises a `DeviceError` rather than returning "off" or 100 % (#570)
+- WebSocket actuators are turned off before being disconnected when they are terminated,
+  rather than after, when the command could not reach them anymore. A device that doesn't
+  answer delays it by 5 s at most (#573)
 - The config files and the chaos memory are written to a temporary file which then replaces
   the former one. A power cut or an error while saving no longer leaves empty or
   truncated files (#567)

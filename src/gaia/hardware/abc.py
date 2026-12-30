@@ -581,6 +581,9 @@ class Hardware(metaclass=_MetaHardware):
         hardware = hardware_cls.from_config(hardware_cfg, ecosystem_uid)
         # Perform subclass-specific initialization routine
         await hardware._on_initialize()
+        # If the hardware is an actuator, put it in a safe state
+        if isinstance(hardware, ActuatorMixin):
+            await hardware.fail_safe()
         # Valid ignore: hardware_cls is a subclass of cls, so `_unsafe_from_config`
         #  returns a compatible Self
         return hardware  # ty: ignore[invalid-explicit-return]
@@ -590,6 +593,9 @@ class Hardware(metaclass=_MetaHardware):
         pass
 
     async def terminate(self) -> None:
+        # If the hardware is an actuator, put it back in a safe state
+        if isinstance(self, ActuatorMixin):
+            await self.fail_safe()
         # Perform subclass-specific termination routine
         await self._on_terminate()
 
@@ -1150,23 +1156,22 @@ class ActuatorMixin(HardwareTypeMixin):
         if self.type not in gv.HardwareType.actuator:
             raise ValueError("Type should be in `HardwareType.actuator`")
 
+    async def fail_safe(self) -> bool:
+        """Put the actuator in a safe state. Return whether it succeeded."""
+        return True
+
 
 class SwitchMixin(ActuatorMixin):
     """Mixin for switch actuators."""
 
     capability = "switch"
 
-    async def _on_initialize(self) -> None:
-        await super()._on_initialize()
+    async def fail_safe(self) -> bool:
+        others_ok = await super().fail_safe()
         success = await self.turn_off()
         if not success:
             self._logger.warning("Failed to turn off")
-
-    async def _on_terminate(self) -> None:
-        await super()._on_terminate()
-        success = await self.turn_off()
-        if not success:
-            self._logger.warning("Failed to turn off")
+        return success and others_ok
 
     @abstractmethod
     async def turn_on(self) -> bool: ...
@@ -1183,17 +1188,12 @@ class DimmerMixin(ActuatorMixin):
 
     capability = "dimmer"
 
-    async def _on_initialize(self) -> None:
-        await super()._on_initialize()
+    async def fail_safe(self) -> bool:
+        others_ok = await super().fail_safe()
         success = await self.set_pwm_level(0)
         if not success:
             self._logger.warning("Failed to set PWM level to 0")
-
-    async def _on_terminate(self) -> None:
-        await super()._on_terminate()
-        success = await self.set_pwm_level(0)
-        if not success:
-            self._logger.warning("Failed to set PWM level to 0")
+        return success and others_ok
 
     @abstractmethod
     async def set_pwm_level(self, level: float | int) -> bool: ...
