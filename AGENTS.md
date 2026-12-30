@@ -87,7 +87,7 @@ Shared data types come from the companion package **`gaia_validators`**
 
 ### Actuators
 
-- Balance every `ActuatorHandler.activate()` with a `deactivate()`.
+- Balance every `ActuatorHandler.acquire()` with a `release()`.
   Handlers are reference-counted and shared between subroutines.
 - Wrap multi-step state changes in `ActuatorHandler.update_status_transaction()`.
 - Keep constructors free of side effects; handlers and PIDs are created

@@ -114,8 +114,8 @@ class Weather(SubroutineTemplate[Actuator]):
             )
         actuator_group = self.get_actuator_group_for_parameter(weather_parameter)
         actuator_handler = self.get_actuator_handler(actuator_group)
-        async with actuator_handler.update_status_transaction(activation=True):
-            await actuator_handler.activate()
+        async with actuator_handler.update_status_transaction(allow_inactive=True):
+            await actuator_handler.acquire()
         actuator_handler.reset_cached_actuators()
         self._active_parameters[weather_parameter] = actuator_group
 
@@ -128,7 +128,7 @@ class Weather(SubroutineTemplate[Actuator]):
         # Use the group activated, the config may have changed since then
         actuator_group = self._active_parameters[weather_parameter]
         actuator_handler = self.get_actuator_handler(actuator_group)
-        async with actuator_handler.update_status_transaction(activation=True):
+        async with actuator_handler.update_status_transaction(allow_inactive=True):
             # Nothing will end a running event once the handler is deactivated
             pre_event_state = self._pop_event(weather_parameter)
             if (
@@ -139,7 +139,7 @@ class Weather(SubroutineTemplate[Actuator]):
                 await self._restore_state(actuator_handler, pre_event_state)
             elif pre_event_state is not None:
                 await actuator_handler.set_mode(gv.ActuatorMode.automatic)
-            await actuator_handler.deactivate()
+            await actuator_handler.release()
         del self._active_parameters[weather_parameter]
 
     def _pop_event(self, job_name: str, cancel: bool = True) -> PreEventState | None:

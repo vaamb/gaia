@@ -130,8 +130,8 @@ class Climate(SubroutineTemplate[Actuator]):
             )
         actuator_group = self.get_actuator_group_for_parameter(climate_direction)
         actuator_handler = self.get_actuator_handler(actuator_group)
-        async with actuator_handler.update_status_transaction(activation=True):
-            await actuator_handler.activate()
+        async with actuator_handler.update_status_transaction(allow_inactive=True):
+            await actuator_handler.acquire()
         actuator_handler.reset_cached_actuators()
         self._active_directions[climate_direction] = actuator_group
         self._handler_modes[climate_direction] = actuator_handler.mode
@@ -148,10 +148,10 @@ class Climate(SubroutineTemplate[Actuator]):
         # Use the group activated, the config may have changed since then
         actuator_group = self._active_directions[climate_direction]
         actuator_handler = self.get_actuator_handler(actuator_group)
-        async with actuator_handler.update_status_transaction(activation=True):
+        async with actuator_handler.update_status_transaction(allow_inactive=True):
             # Climate doesn't regulate it anymore, put it to a safe mode
             await actuator_handler.set_automatic_target(False, 0.0)
-            await actuator_handler.deactivate()
+            await actuator_handler.release()
         del self._active_directions[climate_direction]
         del self._handler_modes[climate_direction]
 

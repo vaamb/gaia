@@ -151,7 +151,7 @@ async def test_log_actuator_state(
         db_model: type[ActuatorRecord] | type[ActuatorBuffer],
 ):
     actuator_handler = ecosystem.actuator_hub.get_handler("rainer")
-    async with actuator_handler.update_status_transaction(activation=True):
+    async with actuator_handler.update_status_transaction(allow_inactive=True):
         await actuator_handler.turn_to(gv.ActuatorModePayload.on, 42.0)
     record = actuator_handler.as_record(datetime.now(timezone.utc))
 

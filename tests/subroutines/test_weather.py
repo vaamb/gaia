@@ -72,7 +72,7 @@ class TestWeatherSubroutine:
         assert weather_subroutine._jobs
         actuator_handler = weather_subroutine.get_actuator_handler("rainer")
         assert actuator_handler.active
-        active_refs = actuator_handler._active
+        active_refs = actuator_handler._ref_count
 
         with pytest.raises(ValueError):
             await weather_subroutine.routine()
@@ -84,7 +84,7 @@ class TestWeatherSubroutine:
         # Stopping should deactivate the actuator handlers it activated
         assert not weather_subroutine._active_parameters
         # Only the reference taken by `start()` is released
-        assert actuator_handler._active == active_refs - 1
+        assert actuator_handler._ref_count == active_refs - 1
 
         # Disable the subroutine
         weather_subroutine.disable()
@@ -265,7 +265,7 @@ class TestWeatherSubroutine:
         actuator_handler = ecosystem.actuator_hub.get_handler("rainer")
         if manual:
             # Turned on by the user before the event, it should stay so
-            async with actuator_handler.update_status_transaction(activation=True):
+            async with actuator_handler.update_status_transaction(allow_inactive=True):
                 await actuator_handler.turn_to(gv.ActuatorModePayload.on, 60.0)
         await self._start_event(weather_subroutine, 60.0)
 

@@ -16,7 +16,7 @@
 - An actuator held on (by hand or by a weather event) while Climate or Light stops no longer
   goes back to their last request, with nothing regulating it, once the hold ends (#574)
 - Turning a dimmer "off" by hand no longer sets it to 100 %: its level is now set
-  to 0, whatever level comes with the request (#XXX)
+  to 0, whatever level comes with the request (#575)
 - A WebSocket device sending an invalid message or losing its connection no longer stops
   Gaia from hearing its responses, nor makes its actuators raise. Requests pending when the
   connection drops fail right away rather than after 60 s, and reading the status or level
@@ -32,7 +32,7 @@
 
 ### Development
 - Tests: climate and weather parameters are parametrized with per-test configs, as hardware
-  already was, rather than always present (#XXX)
+  already was, rather than always present (#568)
 
 ---
 
