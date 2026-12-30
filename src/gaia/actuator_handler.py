@@ -431,6 +431,11 @@ class ActuatorHandler:
 
     @asynccontextmanager
     async def update_status_transaction(self, activation: bool = False):
+        """A context manager that logs and sends state changes should there be any.
+
+        :param activation: Whether the context is used for handler activation or
+                           deactivation.
+        """
         async with self._update_lock:
             try:
                 self._updating = True
