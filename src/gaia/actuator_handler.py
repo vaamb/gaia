@@ -365,13 +365,13 @@ class ActuatorHandler:
     def active(self) -> bool:
         return self._active > 0
 
-    def activate(self) -> None:
+    async def activate(self) -> None:
         self._check_actuator_available()
         if self._active == 0:
             self._any_status_change = True
         self._active += 1
 
-    def deactivate(self) -> None:
+    async def deactivate(self) -> None:
         self._active -= 1
         if self._active == 0:
             self._any_status_change = True

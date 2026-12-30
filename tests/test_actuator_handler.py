@@ -318,7 +318,7 @@ async def test_unreachable_devices(ecosystem: Ecosystem, caplog: pytest.LogCaptu
         caplog.clear()
         handler = ecosystem.actuator_hub.get_handler(group)
         async with handler.update_status_transaction(activation=True):
-            handler.activate()
+            await handler.activate()
             await handler.turn_to(gv.ActuatorModePayload.on)
         assert "Could not connect" in caplog.text
         assert not handler.synced
@@ -326,4 +326,4 @@ async def test_unreachable_devices(ecosystem: Ecosystem, caplog: pytest.LogCaptu
 
         async with handler.update_status_transaction(activation=True):
             await handler.reset()
-            handler.deactivate()
+            await handler.deactivate()

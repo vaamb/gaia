@@ -54,7 +54,7 @@ class TestVirtualEcosystem:
         # Get the actual actuator
         actuator = ecosystem.actuator_hub.get_handler(group)
         async with actuator.update_status_transaction(activation=True):
-            actuator.activate()
+            await actuator.activate()
 
         # Test that turning on the actuator increases the humidity level
         humidity_start = virtual_ecosystem._humidity_quantity
@@ -68,7 +68,7 @@ class TestVirtualEcosystem:
         assert virtual_ecosystem.humidity > humidity_start * 2
 
         async with actuator.update_status_transaction():
-            actuator.deactivate()
+            await actuator.deactivate()
 
         del pid
 
