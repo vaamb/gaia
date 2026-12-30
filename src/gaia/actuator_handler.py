@@ -393,26 +393,31 @@ class ActuatorHandler:
         self._automatic_level = 0.0
         self._status = False
         self._level = 0.0
-        all_safe = True
-        for actuator in self.get_linked_actuators():
-            if self.actuator_hub.is_actuator_linked(actuator, ignore=self):
-                # Still managed by another group
-                continue
-            try:
-                safe = await actuator.fail_safe()
-            except Exception as e:
-                self.logger.error(
-                    f"Encountered an error while putting {actuator.name} "
-                    f"({actuator.uid}) in a safe state. {format_error(e)}."
-                )
-                safe = False
-            all_safe = all_safe and safe
+        # Run them concurrently: a remote device that doesn't answer takes several
+        #  seconds to time out and should not delay the others
+        results = await asyncio.gather(*(
+            self._fail_safe_actuator(actuator)
+            for actuator in self.get_linked_actuators()
+            # Leave alone the ones still managed by another group
+            if not self.actuator_hub.is_actuator_linked(actuator, ignore=self)
+        ))
+        all_safe = all(results)
         self._status_synced = all_safe
         self._level_synced = all_safe
         if all_safe:
             self._cancel_retry()
         else:
             self._schedule_retry()
+
+    async def _fail_safe_actuator(self, actuator: Actuator) -> bool:
+        try:
+            return await actuator.fail_safe()
+        except Exception as e:
+            self.logger.error(
+                f"Encountered an error while putting {actuator.name} "
+                f"({actuator.uid}) in a safe state. {format_error(e)}."
+            )
+            return False
 
     def _check_actuator_available(self) -> None:
         if not self.ecosystem.get_actuators(self.group):
