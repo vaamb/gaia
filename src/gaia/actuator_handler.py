@@ -374,14 +374,15 @@ class ActuatorHandler:
 
     async def deactivate(self) -> None:
         self._check_update_status_transaction()
-        self._active -= 1
         if self._active == 0:
-            self._any_status_change = True
-        if self._active < 0:
             raise RuntimeError(
                 "Cannot deactivate an actuator more times than it has been "
                 "activated."
             )
+        if self._active == 1:
+            # self._active will be set to 0 and become inactive, notify the change
+            self._any_status_change = True
+        self._active -= 1
 
     def _check_actuator_available(self) -> None:
         if not self.ecosystem.get_actuators(self.group):
