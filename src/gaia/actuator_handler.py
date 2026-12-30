@@ -380,15 +380,39 @@ class ActuatorHandler:
                 "activated."
             )
         if self._active == 1:
-            linked_actuators = self.get_linked_actuators()
-            await self.reset()
-            for actuator in linked_actuators:
-                if not self.actuator_hub.is_actuator_linked(actuator, ignore=self):
-                    await actuator.fail_safe()
+            await self._fail_safe()
             # self._active will be set to 0 and become inactive, notify the change
             self._any_status_change = True
         # Only release once the actuators are safe, so a failure can be retried
         self._active -= 1
+
+    async def _fail_safe(self) -> None:
+        self.reset_timer()
+        self._mode = gv.ActuatorMode.automatic
+        self._automatic_status = False
+        self._automatic_level = 0.0
+        self._status = False
+        self._level = 0.0
+        all_safe = True
+        for actuator in self.get_linked_actuators():
+            if self.actuator_hub.is_actuator_linked(actuator, ignore=self):
+                # Still managed by another group
+                continue
+            try:
+                safe = await actuator.fail_safe()
+            except Exception as e:
+                self.logger.error(
+                    f"Encountered an error while putting {actuator.name} "
+                    f"({actuator.uid}) in a safe state. {format_error(e)}."
+                )
+                safe = False
+            all_safe = all_safe and safe
+        self._status_synced = all_safe
+        self._level_synced = all_safe
+        if all_safe:
+            self._cancel_retry()
+        else:
+            self._schedule_retry()
 
     def _check_actuator_available(self) -> None:
         if not self.ecosystem.get_actuators(self.group):
@@ -589,10 +613,13 @@ class ActuatorHandler:
             # Don't use `update_status_transaction()`as the status did not
             #  change
             async with self._update_lock:
-                if not self._status_synced:
-                    await self._set_status(self._status)
-                if not self._level_synced:
-                    await self._set_level(self._level)
+                if not self.active:
+                    await self._fail_safe()
+                else:
+                    if not self._status_synced:
+                        await self._set_status(self._status)
+                    if not self._level_synced:
+                        await self._set_level(self._level)
         except Exception as e:
             self.logger.error(
                 f"Encountered an error while retrying to update {self.group} "
@@ -627,30 +654,6 @@ class ActuatorHandler:
             raise AttributeError("No timer set, you cannot decrease the countdown.")
         self.logger.info(f"Decreasing timer by {delta_time} seconds.")
         self._timer.modify_countdown(-delta_time)
-
-    async def reset(self) -> None:
-        self._check_update_status_transaction()
-        if not self.get_linked_actuators():
-            # No actuator left to turn off, simply reset the state as driving
-            #  the actuators would raise and prevent the subroutines from
-            #  releasing the handler
-            if self._status or self._level or self._mode is not gv.ActuatorMode.automatic:
-                self._any_status_change = True
-            self._automatic_status = False
-            self._automatic_level = 0.0
-            self._status = False
-            self._level = 0.0
-            self._mode = gv.ActuatorMode.automatic
-            self._status_synced = True
-            self._level_synced = True
-            self._cancel_retry()
-            self.reset_timer()
-            return
-        # Store the target so it will be applied right after when going back to
-        #  automatic mode
-        await self.set_automatic_target(False, 0.0)
-        await self.set_mode(gv.ActuatorMode.automatic)
-        self.reset_timer()
 
     async def _turn_to(
             self,
