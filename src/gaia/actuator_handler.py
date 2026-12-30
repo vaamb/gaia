@@ -380,8 +380,14 @@ class ActuatorHandler:
                 "activated."
             )
         if self._active == 1:
+            linked_actuators = self.get_linked_actuators()
+            await self.reset()
+            for actuator in linked_actuators:
+                if not self.actuator_hub.is_actuator_linked(actuator, ignore=self):
+                    await actuator.fail_safe()
             # self._active will be set to 0 and become inactive, notify the change
             self._any_status_change = True
+        # Only release once the actuators are safe, so a failure can be retried
         self._active -= 1
 
     def _check_actuator_available(self) -> None:
