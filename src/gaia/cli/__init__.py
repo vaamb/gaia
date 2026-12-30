@@ -30,7 +30,7 @@ def cli(ctx: click.Context) -> None:
     # Patch anyio's WorkerThread to increase its max idle time
     from anyio._backends._asyncio import WorkerThread
 
-    WorkerThread.MAX_IDLE_TIME = 60
+    WorkerThread.MAX_IDLE_TIME = 60  # ty: ignore[missing-attribute]
 
     uvloop.run(main())
 
