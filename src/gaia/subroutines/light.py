@@ -224,16 +224,16 @@ class Light(SubroutineTemplate[Actuator]):
     async def _activate_actuator_handler(self, actuator_group: str) -> None:
         assert self._actuator_group is None
         actuator_handler = self.get_actuator_handler(actuator_group)
-        async with actuator_handler.update_status_transaction(activation=True):
-            await actuator_handler.activate()
+        async with actuator_handler.update_status_transaction(allow_inactive=True):
+            await actuator_handler.acquire()
         actuator_handler.reset_cached_actuators()
         self._actuator_group = actuator_group
 
     async def _inactivate_actuator_handler(self) -> None:
-        async with self.actuator_handler.update_status_transaction(activation=True):
+        async with self.actuator_handler.update_status_transaction(allow_inactive=True):
             # Light doesn't regulate it anymore, put it to a safe mode
             await self.actuator_handler.set_automatic_target(False, 0.0)
-            await self.actuator_handler.deactivate()
+            await self.actuator_handler.release()
         self._actuator_group = None
 
     async def _update_actuator_handler(self, actuator_handler: ActuatorHandler) -> None:

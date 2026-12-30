@@ -41,18 +41,18 @@ class TestTimer:
 @pytest.mark.asyncio
 @with_hardware(hardware_dict)
 class TestActuatorHandler:
-    async def test_activation_balance(self, light_handler: ActuatorHandler):
+    async def test_acquire_release_balance(self, light_handler: ActuatorHandler):
         with pytest.raises(RuntimeError, match="should be used in"):
-            await light_handler.deactivate()
-        # `light_handler` fixture activates it
-        assert light_handler._active == 1
+            await light_handler.release()
+        # `light_handler` fixture acquires it
+        assert light_handler._ref_count == 1
 
-        async with light_handler.update_status_transaction(activation=True):
-            await light_handler.deactivate()
+        async with light_handler.update_status_transaction(allow_inactive=True):
+            await light_handler.release()
         with pytest.raises(RuntimeError, match="more times than"):
-            async with light_handler.update_status_transaction(activation=True):
-                await light_handler.deactivate()
-        assert light_handler._active == 0
+            async with light_handler.update_status_transaction(allow_inactive=True):
+                await light_handler.release()
+        assert light_handler._ref_count == 0
 
     async def test_linked_actuators(self, light_handler: ActuatorHandler):
         light: DimmableSwitchMixin = light_handler.ecosystem.hardware[test_data.light_uid]
@@ -312,7 +312,7 @@ class TestActuatorHandler:
         # Releasing the handler clears the target, so it is not applied again later
         async with light_handler.update_status_transaction():
             await light_handler.turn_to(gv.ActuatorModePayload.on)
-            await light_handler.deactivate()
+            await light_handler.release()
         assert light_handler.mode is gv.ActuatorMode.automatic
         assert light_handler.status is False
         assert light_handler.level == 0.0
@@ -323,7 +323,7 @@ class TestActuatorHandler:
     async def test_hold_dropped_by_last_release(self, light_handler: ActuatorHandler):
         light: DimmableSwitchMixin = light_handler.ecosystem.hardware[test_data.light_uid]
         async with light_handler.update_status_transaction():
-            await light_handler.activate()
+            await light_handler.acquire()
             await light_handler.set_automatic_target(True, 21.0)
             await light_handler.turn_to(gv.ActuatorModePayload.on, level=42.0)
 
@@ -334,13 +334,13 @@ class TestActuatorHandler:
         #  the fixture
         async with light_handler.update_status_transaction():
             await light_handler.set_automatic_target(False, 0.0)
-            await light_handler.deactivate()
+            await light_handler.release()
         assert light_handler.mode is gv.ActuatorMode.manual
         assert (await light.get_pwm_level()) == 42.0
 
         # Nothing manages the light handler anymore, it falls back to its fail-safe state
         async with light_handler.update_status_transaction():
-            await light_handler.deactivate()
+            await light_handler.release()
         assert not light_handler.active
         assert light_handler.mode is gv.ActuatorMode.automatic
         assert light_handler.status is False
@@ -354,7 +354,7 @@ class TestActuatorHandler:
         assert light_handler.status is False
 
         async with light_handler.update_status_transaction():
-            await light_handler.deactivate()
+            await light_handler.release()
         assert (await light.get_status()) is False
 
     async def test_failed_release_is_retried(
@@ -373,7 +373,7 @@ class TestActuatorHandler:
         with monkeypatch.context() as m:
             m.setattr(type(light), "turn_off", turn_off)
             async with light_handler.update_status_transaction():
-                await light_handler.deactivate()
+                await light_handler.release()
         assert "The bus is down" in caplog.text
         # The handler is released, but the light is still on
         assert not light_handler.active
@@ -404,7 +404,7 @@ class TestActuatorHandler:
 
         # The handler can be still be released
         async with light_handler.update_status_transaction():
-            await light_handler.deactivate()
+            await light_handler.release()
         assert not light_handler.active
 
 
@@ -422,18 +422,18 @@ async def test_release_shared_actuator(ecosystem: Ecosystem):
         for group in ("rainer", "fogger")
     ]
     for handler in handlers:
-        async with handler.update_status_transaction(activation=True):
-            await handler.activate()
+        async with handler.update_status_transaction(allow_inactive=True):
+            await handler.acquire()
             await handler.turn_to(gv.ActuatorModePayload.on)
 
     # Releasing a handler still held doesn't trigger the fail-safe ...
     async with handlers[0].update_status_transaction():
-        await handlers[0].deactivate()
+        await handlers[0].release()
     assert (await humidifier.get_status()) is True
 
     # ... but the last release triggers the fail-safe
     async with handlers[1].update_status_transaction():
-        await handlers[1].deactivate()
+        await handlers[1].release()
     assert (await humidifier.get_status()) is False
 
 
@@ -449,14 +449,14 @@ async def test_unreachable_devices(ecosystem: Ecosystem, caplog: pytest.LogCaptu
     for group in ("fogger", "dehumidifier"):
         caplog.clear()
         handler = ecosystem.actuator_hub.get_handler(group)
-        async with handler.update_status_transaction(activation=True):
-            await handler.activate()
+        async with handler.update_status_transaction(allow_inactive=True):
+            await handler.acquire()
             await handler.turn_to(gv.ActuatorModePayload.on)
         assert "Could not connect" in caplog.text
         assert not handler.synced
         assert handler._retry_timer is not None
 
-        async with handler.update_status_transaction(activation=True):
-            await handler.deactivate()
+        async with handler.update_status_transaction(allow_inactive=True):
+            await handler.release()
         # Don't let the retry outlive the test
         handler._cancel_retry()

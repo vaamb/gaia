@@ -265,7 +265,7 @@ class Timer:
 class ActuatorHandler:
     __slots__ = (
         "__weakref__",
-        "_active",
+        "_ref_count",
         "_actuators",
         "_any_status_change",
         "_automatic_level",
@@ -306,7 +306,7 @@ class ActuatorHandler:
         self.logger = logging.getLogger(
             f"gaia.engine.{eco_name}.actuators.{self.group}")
         # Internal state
-        self._active: int = 0
+        self._ref_count: int = 0
         self._status: bool = False
         self._level: float = 0.0
         # What the Climate and Light subroutine request, applied in automatic mode
@@ -363,28 +363,28 @@ class ActuatorHandler:
 
     @property
     def active(self) -> bool:
-        return self._active > 0
+        return self._ref_count > 0
 
-    async def activate(self) -> None:
+    async def acquire(self) -> None:
         self._check_update_status_transaction()
         self._check_actuator_available()
-        if self._active == 0:
+        if self._ref_count == 0:
             self._any_status_change = True
-        self._active += 1
+        self._ref_count += 1
 
-    async def deactivate(self) -> None:
+    async def release(self) -> None:
         self._check_update_status_transaction()
-        if self._active == 0:
+        if self._ref_count == 0:
             raise RuntimeError(
-                "Cannot deactivate an actuator more times than it has been "
-                "activated."
+                "Cannot release an actuator handler more times than it has been "
+                "acquired."
             )
-        if self._active == 1:
+        if self._ref_count == 1:
             await self._fail_safe()
-            # self._active will be set to 0 and become inactive, notify the change
+            # The handler is about to become inactive, notify the change
             self._any_status_change = True
         # Only release once the actuators are safe, so a failure can be retried
-        self._active -= 1
+        self._ref_count -= 1
 
     async def _fail_safe(self) -> None:
         self.reset_timer()
@@ -426,21 +426,21 @@ class ActuatorHandler:
             )
 
     def _check_active(self) -> None:
-        if self._active == 0:
+        if self._ref_count == 0:
             raise RuntimeError("This actuator is not active.")
 
     @asynccontextmanager
-    async def update_status_transaction(self, activation: bool = False):
+    async def update_status_transaction(self, allow_inactive: bool = False):
         """A context manager that logs and sends state changes should there be any.
 
-        :param activation: Whether the context is used for handler activation or
-                           deactivation.
+        :param allow_inactive: Whether the context can be used while nothing holds
+                               the handler, for example to acquire it.
         """
         async with self._update_lock:
             try:
                 self._updating = True
                 self._any_status_change = False
-                if not activation:
+                if not allow_inactive:
                     self._check_active()
                 yield
             except Exception as e:
@@ -873,7 +873,7 @@ class ActuatorHub:
     async def unmount_unneeded_handlers(self) -> None:
         """Unmount the handlers of the actuator groups that are gone.
 
-        Call it after the subroutines are refreshed, so they have deactivated
+        Call it after the subroutines are refreshed, so they have released
         the handlers they don't use anymore.
         """
         needed = self.ecosystem.get_actuator_groups_needed()
