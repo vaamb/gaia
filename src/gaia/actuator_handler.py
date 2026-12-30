@@ -466,15 +466,15 @@ class ActuatorHandler:
         return success
 
     async def _set_status(self, value: bool) -> bool:
+        actuators_linked = self.get_linked_actuators()
+        # Without any actuator, there is nothing to turn off
+        if value and not actuators_linked:
+            raise RuntimeError(
+                f"{self.group.capitalize()} handler cannot be turned on as it "
+                f"has no actuator linked to it."
+            )
         self._status = value
         self._status_synced = False
-        actuators_linked = self.get_linked_actuators()
-        if not actuators_linked:
-            raise RuntimeError(
-                f"{self.group.capitalize()} handler cannot be turned "
-                f"{'on' if self.status else 'off'} as it has no actuator linked "
-                f"to it."
-            )
         failed: list[tuple[str, str]] = []
         for actuator in actuators_linked:
             if isinstance(actuator, SwitchMixin):
