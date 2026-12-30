@@ -366,12 +366,14 @@ class ActuatorHandler:
         return self._active > 0
 
     async def activate(self) -> None:
+        self._check_update_status_transaction()
         self._check_actuator_available()
         if self._active == 0:
             self._any_status_change = True
         self._active += 1
 
     async def deactivate(self) -> None:
+        self._check_update_status_transaction()
         self._active -= 1
         if self._active == 0:
             self._any_status_change = True

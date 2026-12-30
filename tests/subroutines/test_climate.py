@@ -94,7 +94,8 @@ class TestClimateSubroutine:
         climate_subroutine.enable()
         await climate_subroutine.start()
         handler = climate_subroutine.ecosystem.actuator_hub.get_handler(valid_actuator_group)
-        await handler.activate()
+        async with handler.update_status_transaction(activation=True):
+            await handler.activate()
 
         await climate_subroutine.turn_climate_actuator(valid_actuator_group, gv.ActuatorModePayload.on)
         await climate_subroutine.turn_climate_actuator(valid_actuator_group, gv.ActuatorModePayload.off)
@@ -113,7 +114,8 @@ class TestClimateSubroutine:
         with pytest.raises(ValueError):
             await climate_subroutine.turn_climate_actuator(valid_actuator_group, "WrongMode")
 
-        await handler.deactivate()
+        async with handler.update_status_transaction(activation=True):
+            await handler.deactivate()
 
     async def test_pid_reset_on_mode_change(self, climate_subroutine: Climate):
         climate_subroutine.enable()
