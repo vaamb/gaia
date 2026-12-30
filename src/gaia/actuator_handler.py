@@ -10,7 +10,7 @@ import inspect
 import logging
 import time
 import typing
-from typing import cast, Callable, Type
+from typing import Any, cast, Callable, Coroutine, Type
 from weakref import WeakValueDictionary
 
 import gaia_validators as gv
@@ -484,6 +484,24 @@ class ActuatorHandler:
             # Apply the latest automatic target
             await self._apply_automatic_target()
 
+    @staticmethod
+    async def _send_commands(
+            commands: list[tuple[Actuator, Coroutine[Any, Any, bool]]],
+    ) -> list[str]:
+        """Send a command to several actuators concurrently, so the ones that are
+        slow to answer don't delay the others. Return the actuators that failed."""
+        results = await asyncio.gather(
+            *(command for _, command in commands), return_exceptions=True)
+        # Only raise once all the commands are done
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+        return [
+            f"{actuator.name} ({actuator.uid})"
+            for (actuator, _), success in zip(commands, results)
+            if not success
+        ]
+
     @property
     def status(self) -> bool:
         return self._status
@@ -509,20 +527,15 @@ class ActuatorHandler:
             )
         self._status = value
         self._status_synced = False
-        failed: list[tuple[str, str]] = []
-        for actuator in actuators_linked:
-            if isinstance(actuator, SwitchMixin):
-                if value:
-                    success = await actuator.turn_on()
-                else:
-                    success = await actuator.turn_off()
-                if not success:
-                    failed.append((actuator.name, actuator.uid))
+        failed = await self._send_commands([
+            (actuator, actuator.turn_on() if value else actuator.turn_off())
+            for actuator in actuators_linked
+            if isinstance(actuator, SwitchMixin)
+        ])
         if failed:
-            ids: list[str] = [f"{a_id[0]} ({a_id[1]})" for a_id in failed]
             self.logger.warning(
                 f"Could not set all status to '{value}'. The following actuators "
-                f"failed: {', '.join(ids)}")
+                f"failed: {', '.join(failed)}")
             self._schedule_retry()
             return False
         self._status_synced = True
@@ -557,17 +570,15 @@ class ActuatorHandler:
     async def _set_level(self, pwm_level: float) -> bool:
         self._level = pwm_level
         self._level_synced = False
-        failed: list[tuple[str, str]] = []
-        for actuator in self.get_linked_actuators():
-            if isinstance(actuator, DimmerMixin):
-                success = await actuator.set_pwm_level(pwm_level)
-                if not success:
-                    failed.append((actuator.name, actuator.uid))
+        failed = await self._send_commands([
+            (actuator, actuator.set_pwm_level(pwm_level))
+            for actuator in self.get_linked_actuators()
+            if isinstance(actuator, DimmerMixin)
+        ])
         if failed:
-            ids: list[str] = [f"{a_id[0]} ({a_id[1]})" for a_id in failed]
             self.logger.warning(
                 f"Could not set all the PWM level to '{pwm_level}'. The following actuators "
-                f"failed: {', '.join(ids)}")
+                f"failed: {', '.join(failed)}")
             self._schedule_retry()
             return False
         self._level_synced = True
