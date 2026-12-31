@@ -337,10 +337,8 @@ class ActuatorHandler:
         return self._actuators
 
     def reset_cached_actuators(self) -> None:
+        # Keep the pending retry: nothing else would retry a manual command
         self._actuators = None
-        # The linked actuators changed or are being terminated, the next status
-        #  or level update will retry if still needed
-        self._cancel_retry()
 
     def as_dict(self) -> gv.ActuatorStateDict:
         return {
@@ -627,11 +625,23 @@ class ActuatorHandler:
         # Reset the retry delay
         self._retry_delay = RETRY_DELAY_MIN
 
+    async def resync(self) -> None:
+        """Apply the current status and level again. To be called after linked
+        actuators have been (re)mounted, as they start turned off."""
+        self._cancel_retry()
+        async with self._update_lock:
+            self._status_synced = False
+            self._level_synced = False
+        await self._retry_sync()
+
     async def _retry_sync(self) -> None:
         # Detach the timer
         self._retry_timer = None
+        if not self.get_linked_actuators():
+            # No hardware to act on, stop here
+            return
         try:
-            # Don't use `update_status_transaction()`as the status did not
+            # No need to use `update_status_transaction()`as the status did not
             #  change
             async with self._update_lock:
                 if not self.active:
