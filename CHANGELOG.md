@@ -17,6 +17,9 @@
   goes back to their last request, with nothing regulating it, once the hold ends (#574)
 - Turning a dimmer "off" by hand no longer sets it to 100 %: its level is now set
   to 0, whatever level comes with the request (#575)
+- An actuator edited in, or added to, a group that is on is now turned on, rather
+  than staying off while Gaia reports it as on (#577)
+- A config change no longer cancels the retry of a failed actuator command (#577)
 - A WebSocket device sending an invalid message or losing its connection no longer stops
   Gaia from hearing its responses, nor makes its actuators raise. Requests pending when the
   connection drops fail right away rather than after 60 s, and reading the status or level
