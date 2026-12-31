@@ -136,6 +136,35 @@ class TestActuatorHandler:
         assert light_handler.synced
         assert (await light.get_status()) is True
 
+    async def test_failed_status_retry_survives_refresh(
+            self,
+            light_handler: ActuatorHandler,
+            monkeypatch: pytest.MonkeyPatch,
+    ):
+        """In manual mode, the pending retry is the only thing that will turn the
+        actuator off, so a config change should not cancel it."""
+        ecosystem = light_handler.ecosystem
+        light: DimmableSwitchMixin = ecosystem.hardware[test_data.light_uid]
+        async with light_handler.update_status_transaction():
+            await light_handler.turn_to(gv.ActuatorModePayload.on)
+
+        async def failing_turn_off() -> bool:
+            return False
+
+        with monkeypatch.context() as m:
+            m.setattr(light, "turn_off", failing_turn_off)
+            light_handler._retry_delay = 0.05
+            async with light_handler.update_status_transaction():
+                await light_handler.turn_to(gv.ActuatorModePayload.off)
+        assert (await light.get_status()) is True
+
+        await ecosystem.refresh_hardware()
+        await ecosystem.actuator_hub.mount_needed_handlers()
+
+        await sleep(0.1)
+        assert light_handler.synced
+        assert (await light.get_status()) is False
+
     async def test_handler_timer_modification(self, light_handler: ActuatorHandler):
         # Test default countdown
         assert light_handler.countdown is None

@@ -127,6 +127,36 @@ class TestEcosystem:
         # Refreshing a second time should not raise an exception
         await ecosystem.refresh_hardware()
 
+    async def test_refresh_hardware_applies_group_state(self, ecosystem: Ecosystem):
+        """Actuators start turned off, so the ones (re)mounted by a refresh need
+        to be turned to the state of their group."""
+        new_uid = "newLightUid00000"
+        handler = ecosystem.get_actuator_handler("light")
+        async with handler.update_status_transaction(allow_inactive=True):
+            await handler.acquire()
+            await handler.turn_to(gv.ActuatorModePayload.on, level=42.0)
+
+        # Update an actuator and add another one to the same group
+        hardware_cfg = ecosystem.config.hardware_dict
+        hardware_cfg[test_data.light_uid]["name"] = "Renamed light"
+        hardware_cfg[new_uid] = {
+            **hardware_cfg[test_data.light_uid], "name": "New", "address": "GPIO_26"}
+        await ecosystem.refresh_hardware()
+
+        assert ecosystem.hardware[test_data.light_uid].name == "Renamed light"
+        for uid in (test_data.light_uid, new_uid):
+            assert await ecosystem.hardware[uid].get_status() is True
+            assert await ecosystem.hardware[uid].get_pwm_level() == 42.0
+        # The state of the group itself did not change
+        assert handler.status is True
+        assert handler.mode is gv.ActuatorMode.manual
+
+        # Actuators of a group turned off are not turned on
+        assert await ecosystem.hardware[test_data.heater_uid].get_status() is False
+
+        async with handler.update_status_transaction(allow_inactive=True):
+            await handler.release()
+
     async def test_refresh_hardware_resiliency(
             self,
             ecosystem: Ecosystem,
