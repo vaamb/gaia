@@ -81,7 +81,8 @@ Shared data types come from the companion package **`gaia_validators`**
   mixins (enforced by `Hardware.__init_subclass__`).
 - Vendor/compat driver classes take a `Device` suffix and live in the
   package's `_devices/` directory.
-- Call `ActuatorHandler.reset_cached_actuators()` after mounting/unmounting hardware.
+- Call `ActuatorHandler.reset_cached_actuators()` after mounting/unmounting hardware,
+  and `resync()` after mounting an actuator in a group that is on.
 - Keep `ActuatorHandler` unaware of virtualization; virtual hardware pushes
   their state into `VirtualEcosystem` itself.
 
