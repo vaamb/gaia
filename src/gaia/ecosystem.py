@@ -563,7 +563,8 @@ class Ecosystem:
         1. Dismounts hardware that is no longer in the configuration
         2. Remounts hardware whose configuration has changed
         3. Mounts newly added hardware
-        4. Resets actuator handlers and PIDs to reflect hardware changes
+        4. Resets actuator handlers and PIDs to reflect hardware changes, and
+           turns the newly mounted actuators to the state of their group
         """
         # Give failing hardware a new chance if their config changed and remove
         # hardware that have been removed from the config
@@ -602,9 +603,12 @@ class Ecosystem:
         # Finally mount the missing hardware
         for hardware_uid in needed - existing:
             await self._add_hardware_no_raise(hardware_uid)
-        # Reset cached actuators
+        # Reset cached actuators and turn the newly mounted ones to the state of
+        #  their group (as they start in a fail-safe mode)
         for actuator_handler in self.actuator_hub.actuator_handlers.values():
             actuator_handler.reset_cached_actuators()
+            if actuator_handler.status or actuator_handler.level:
+                await actuator_handler.resync()
         # Reset the pids as the number of actuators might have changed
         for pid in self.actuator_hub.pids.values():
             pid.reset()
